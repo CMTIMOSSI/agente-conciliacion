@@ -53,6 +53,7 @@ PLANTILLA = r"""<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Agente de conciliación — visor de investigaciones</title>
+<meta name="claude:search" content="Visor de investigaciones de un agente de IA que explica diferencias de conciliación entre la cartera de préstamos del core y el mayor contable. Se elige un escenario y se ve el puente de conciliación, la comparación contra SQL y la respuesta esperada, y la investigación paso a paso. Incluye una matriz de evals. Estilo de libro contable sobrio.">
 <style>
 /*__FUENTES__*/
 :root{
