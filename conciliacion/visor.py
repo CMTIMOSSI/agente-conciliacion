@@ -40,7 +40,7 @@ def generar() -> str:
         "evals": _evals(),
         "escenarios": escenarios.DESCRIPCIONES,
     }
-    incrustado = json.dumps(datos, ensure_ascii=False, default=str).replace("</", "<\\/")
+    incrustado = json.dumps(datos, ensure_ascii=False, default=str).replace("<", "\\u003c")
     html = PLANTILLA.replace("/*__DATOS__*/null", incrustado).replace("/*__FUENTES__*/", _fuentes())
     SALIDA.parent.mkdir(parents=True, exist_ok=True)
     SALIDA.write_text(html, encoding="utf-8")
