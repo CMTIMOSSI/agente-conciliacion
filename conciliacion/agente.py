@@ -1,0 +1,144 @@
+"""Capa 2: el agente. Loop agéntico escrito a mano, sin framework.
+
+    ┌──────────────┐  pide herramientas   ┌──────────────┐
+    │     LLM      │ ───────────────────► │ herramientas │
+    │  (decide)    │ ◄─────────────────── │ (ejecutan)   │
+    └──────────────┘     resultados       └──────────────┘
+           │ llama a entregar_informe
+           ▼
+    validación en código (Pydantic + cuadre + cuentas)
+           │ ok                      │ error → vuelve al LLM para corregir
+           ▼
+       InformeCierre
+
+El código, no el modelo, decide:
+- si hay algo que investigar (sin diferencia, no se llama al LLM),
+- cuándo se termina el presupuesto de pasos,
+- si el informe es aceptable.
+"""
+import time
+
+from pydantic import ValidationError
+
+from . import deterministico, herramientas
+from .config import CONFIG
+from .db import conectar_agente
+from .llm import LLM
+from .modelos import InformeCierre, InformeCuenta
+from .prompts import SISTEMA, pedido_inicial
+
+MAX_ENTREGAS_RECHAZADAS = 3
+MAX_RESPUESTAS_SIN_HERRAMIENTA = 2
+
+
+def _validar_entrega(argumentos: dict, cierre_id: int, difs_reales: dict[str, float]):
+    """Devuelve (informe, None) si es válido, o (None, mensaje de error para el modelo)."""
+    try:
+        cuentas = [InformeCuenta(**c) for c in argumentos.get("cuentas", [])]
+    except (ValidationError, TypeError) as e:
+        return None, f"Informe rechazado: {e}"
+    errores = []
+    informadas = {c.cuenta for c in cuentas}
+    faltan = set(difs_reales) - informadas
+    sobran = informadas - set(difs_reales)
+    if faltan:
+        errores.append(f"Faltan cuentas con diferencia: {sorted(faltan)}")
+    if sobran:
+        errores.append(f"Sobran cuentas sin diferencia: {sorted(sobran)}")
+    for c in cuentas:
+        real = difs_reales.get(c.cuenta)
+        if real is not None and abs(c.diferencia - real) > 0.01:
+            errores.append(f"Cuenta {c.cuenta}: la diferencia real es {real:.2f}, no {c.diferencia:.2f}")
+    if errores:
+        return None, "Informe rechazado: " + " | ".join(errores)
+    return InformeCierre(cierre_id=cierre_id, modo="hibrido", cuentas=cuentas,
+                         resumen=argumentos.get("resumen", "")), None
+
+
+def investigar(cierre_id: int, llm: LLM, conn=None, verbose: bool = False,
+               max_pasos_por_diferencia: int | None = None) -> InformeCierre:
+    inicio = time.perf_counter()
+    propia = conn is None
+    conn = conn or conectar_agente()
+    try:
+        difs = [d for d in deterministico.diferencias(conn, cierre_id) if abs(d["diferencia"]) >= 0.01]
+
+        # Guardrail 1: sin diferencia no hay nada que investigar. No se gasta un token.
+        if not difs:
+            return InformeCierre(cierre_id=cierre_id, modo="hibrido", cuentas=[],
+                                 resumen="Sin diferencias: no se llamó al agente.",
+                                 latencia_s=round(time.perf_counter() - inicio, 3))
+
+        difs_reales = {d["cuenta"]: d["diferencia"] for d in difs}
+        max_pasos = (max_pasos_por_diferencia or CONFIG.max_pasos_por_diferencia) * len(difs)
+        ctx = herramientas.Contexto(conn=conn, cierre_id=cierre_id)
+        mensajes = [{"rol": "usuario", "texto": pedido_inicial(cierre_id, difs, max_pasos)}]
+        entregar = [h for h in herramientas.DEFINICIONES if h["name"] == "entregar_informe"]
+
+        pasos = rechazos = sin_herramienta = tokens_in = tokens_out = 0
+        informe = None
+
+        while informe is None:
+            # Guardrail 2: presupuesto agotado → solo puede entregar.
+            agotado = pasos >= max_pasos
+            resp = llm.responder(SISTEMA, mensajes,
+                                 entregar if agotado else herramientas.DEFINICIONES,
+                                 forzar="entregar_informe" if agotado else None)
+            tokens_in += resp.tokens_entrada
+            tokens_out += resp.tokens_salida
+            mensajes.append({"rol": "asistente", "texto": resp.texto, "llamadas": resp.llamadas})
+            if verbose and resp.texto:
+                print(f"  [modelo] {resp.texto[:300]}")
+
+            if not resp.llamadas:
+                sin_herramienta += 1
+                if sin_herramienta > MAX_RESPUESTAS_SIN_HERRAMIENTA:
+                    break
+                mensajes.append({"rol": "usuario",
+                                 "texto": "Entregá el resultado llamando a la herramienta entregar_informe."})
+                continue
+
+            resultados = []
+            for llamada in resp.llamadas:
+                if llamada.nombre == "entregar_informe":
+                    candidato, error = _validar_entrega(llamada.argumentos, cierre_id, difs_reales)
+                    if candidato:
+                        informe = candidato
+                        contenido, es_error = "Informe aceptado.", False
+                    else:
+                        # Guardrail 3: el código valida; el modelo corrige.
+                        rechazos += 1
+                        contenido, es_error = error, True
+                elif pasos >= max_pasos:
+                    contenido, es_error = ("Límite de pasos alcanzado. Entregá el informe con lo verificado "
+                                           "y el resto como residuo no explicado."), True
+                else:
+                    pasos += 1
+                    contenido, es_error = herramientas.ejecutar(ctx, llamada.nombre, llamada.argumentos)
+                if verbose:
+                    print(f"  [{pasos:>2}] {llamada.nombre}({llamada.argumentos}) "
+                          f"-> {'ERROR ' if es_error else ''}{contenido[:160]}")
+                resultados.append({"id": llamada.id, "nombre": llamada.nombre,
+                                   "contenido": contenido, "es_error": es_error})
+            mensajes.append({"rol": "resultados", "resultados": resultados})
+
+            if rechazos >= MAX_ENTREGAS_RECHAZADAS:
+                break
+
+        if informe is None:
+            # Sin informe válido: todo queda como residuo. Nunca se inventa una explicación.
+            informe = InformeCierre(
+                cierre_id=cierre_id, modo="hibrido", incompleto=True,
+                resumen="El agente no entregó un informe válido; toda la diferencia queda sin explicar.",
+                cuentas=[InformeCuenta(cuenta=c, diferencia=d, residuo_no_explicado=d)
+                         for c, d in difs_reales.items()])
+
+        informe.ajustes_propuestos = ctx.ajustes
+        informe.pasos = pasos
+        informe.tokens_entrada, informe.tokens_salida = tokens_in, tokens_out
+        informe.costo_usd = llm.costo_usd(tokens_in, tokens_out)
+        informe.latencia_s = round(time.perf_counter() - inicio, 2)
+        return informe
+    finally:
+        if propia:
+            conn.close()

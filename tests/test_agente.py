@@ -1,0 +1,68 @@
+"""Etapa 2 y 4: mecánica del loop y guardrails, con un LLM guionado (sin modelo real)."""
+from conciliacion import escenarios
+from conciliacion.agente import investigar
+from conciliacion.llm import Llamada, Respuesta
+from conciliacion.llm_falso import LLMGuion, LLMImitaWorkflow
+
+
+def _entregar(cuentas, id_="e1"):
+    return Respuesta(llamadas=[Llamada(id_, "entregar_informe", {"cuentas": cuentas, "resumen": "x"})])
+
+
+def test_sin_diferencia_no_llama_al_llm(conn_agente):
+    escenarios.cargar("E9")
+    llm = LLMGuion([Respuesta()])
+    informe = investigar(1, llm, conn=conn_agente)
+    assert llm.llamadas_recibidas == []
+    assert informe.cuentas == [] and informe.costo_usd == 0
+
+
+def test_circuito_completo_imitando_workflow(conn_agente):
+    escenarios.cargar("E6")
+    informe = investigar(1, LLMImitaWorkflow(), conn=conn_agente)
+    assert not informe.incompleto
+    assert informe.pasos == 1
+    assert {c.cuenta for c in informe.cuentas} == {"1311", "1312"}
+
+
+def test_informe_que_no_cuadra_se_rechaza_y_se_corrige(conn_agente):
+    escenarios.cargar("E3")
+    malo = _entregar([{"cuenta": "1311", "diferencia": 35000, "residuo_no_explicado": 0, "causas": [
+        {"tipo": "no_contabilizada", "monto": 30000, "evidencia": ["OP-1"], "descripcion": "falta asiento"}]}])
+    bueno = _entregar([{"cuenta": "1311", "diferencia": 35000, "residuo_no_explicado": 5000, "causas": [
+        {"tipo": "no_contabilizada", "monto": 30000, "evidencia": ["OP-1"], "descripcion": "falta asiento"}]}], "e2")
+    informe = investigar(1, LLMGuion([malo, bueno]), conn=conn_agente)
+    assert not informe.incompleto
+    assert informe.cuentas[0].residuo_no_explicado == 5000
+
+
+def test_causa_sin_evidencia_se_rechaza(conn_agente):
+    escenarios.cargar("E3")
+    sin_evidencia = _entregar([{"cuenta": "1311", "diferencia": 35000, "residuo_no_explicado": 0, "causas": [
+        {"tipo": "no_contabilizada", "monto": 35000, "evidencia": [], "descripcion": "falta asiento"}]}])
+    informe = investigar(1, LLMGuion([sin_evidencia]), conn=conn_agente)
+    assert informe.incompleto  # 3 rechazos → todo a residuo, nunca una explicación inventada
+    assert informe.cuentas[0].residuo_no_explicado == 35000
+
+
+def test_diferencia_falseada_se_rechaza(conn_agente):
+    escenarios.cargar("E3")
+    falseada = _entregar([{"cuenta": "1311", "diferencia": 30000, "residuo_no_explicado": 0, "causas": [
+        {"tipo": "no_contabilizada", "monto": 30000, "evidencia": ["OP-1"], "descripcion": "falta asiento"}]}])
+    assert investigar(1, LLMGuion([falseada]), conn=conn_agente).incompleto
+
+
+def test_limite_de_pasos_fuerza_la_entrega(conn_agente):
+    escenarios.cargar("E3")
+    buscar = Respuesta(llamadas=[Llamada("b", "buscar_asientos", {"cuenta": "1311"})])
+    final = _entregar([{"cuenta": "1311", "diferencia": 35000, "residuo_no_explicado": 35000, "causas": []}])
+    llm = LLMGuion([buscar, buscar, final])
+    informe = investigar(1, llm, conn=conn_agente, max_pasos_por_diferencia=2)
+    assert informe.pasos == 2
+    assert llm.llamadas_recibidas[-1] == {"herramientas": ["entregar_informe"], "forzar": "entregar_informe"}
+
+
+def test_modelo_que_no_usa_herramientas_termina_incompleto(conn_agente):
+    escenarios.cargar("E3")
+    informe = investigar(1, LLMGuion([Respuesta(texto="Creo que es un duplicado.")]), conn=conn_agente)
+    assert informe.incompleto and informe.cuentas[0].causas == []
