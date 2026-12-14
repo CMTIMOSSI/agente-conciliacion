@@ -29,6 +29,8 @@ def conectar_agente() -> psycopg.Connection:
 
 
 def crear_esquema() -> None:
+    if not CONFIG.db_password_agente:
+        raise SystemExit("Falta AGENTE_DB_PASSWORD en el .env (la contraseña del rol de solo lectura del agente).")
     sql_esquema = (RAIZ / "sql" / "01_esquema.sql").read_text(encoding="utf-8")
     sql_rol = (RAIZ / "sql" / "02_rol_agente.sql").read_text(encoding="utf-8")
     with conectar_admin() as conn:

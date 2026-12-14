@@ -66,3 +66,19 @@ def test_modelo_que_no_usa_herramientas_termina_incompleto(conn_agente):
     escenarios.cargar("E3")
     informe = investigar(1, LLMGuion([Respuesta(texto="Creo que es un duplicado.")]), conn=conn_agente)
     assert informe.incompleto and informe.cuentas[0].causas == []
+
+
+def test_compactar_recorta_resultados_viejos_y_conserva_el_primero_y_los_ultimos():
+    from conciliacion.agente import RESULTADOS_COMPLETOS, compactar
+    largo = "x" * 5000
+    mensajes = [{"rol": "usuario", "texto": "pedido"}]
+    for i in range(8):
+        mensajes += [{"rol": "asistente", "texto": "", "llamadas": []},
+                     {"rol": "resultados", "resultados": [{"id": str(i), "nombre": "n", "contenido": largo,
+                                                           "es_error": False}]}]
+    vista = compactar(mensajes)
+    largos = [len(m["resultados"][0]["contenido"]) for m in vista if m["rol"] == "resultados"]
+    assert largos[0] == 5000                                   # diferencias y hallazgos
+    assert all(l < 1000 for l in largos[1:-RESULTADOS_COMPLETOS])  # viejos recortados
+    assert all(l == 5000 for l in largos[-RESULTADOS_COMPLETOS:])  # recientes completos
+    assert len(mensajes[4]["resultados"][0]["contenido"]) == 5000  # el historial original no se toca

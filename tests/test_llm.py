@@ -75,3 +75,8 @@ def test_ollama_rescata_llamada_en_texto():
     r = llm.responder("sis", MENSAJES, [{"name": "obtener_diferencias", "description": "d",
                                          "input_schema": {"type": "object"}}])
     assert r.llamadas[0].nombre == "obtener_diferencias"
+
+
+def test_claude_no_manda_mensaje_vacio():
+    m = ClaudeLLM._mensajes([{"rol": "usuario", "texto": "a"}, {"rol": "asistente", "texto": "", "llamadas": []}])
+    assert m[1]["content"] == [{"type": "text", "text": "(sin respuesta)"}]

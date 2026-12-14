@@ -26,6 +26,10 @@ def _imprimir_informe(informe) -> None:
 
 
 def main(argv=None) -> int:
+    try:  # emojis y tildes en la consola de Windows aunque se redirija la salida
+        sys.stdout.reconfigure(encoding="utf-8")
+    except (AttributeError, ValueError):
+        pass
     p = argparse.ArgumentParser(prog="python -m conciliacion")
     sub = p.add_subparsers(dest="comando", required=True)
     sub.add_parser("esquema")

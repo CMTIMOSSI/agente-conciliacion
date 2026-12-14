@@ -14,7 +14,7 @@
 
 ## D2. Loop agéntico escrito a mano (sin framework)
 
-- **Decisión:** el loop LLM → herramientas → LLM está en `agente.py`, en unas 90 líneas.
+- **Decisión:** el loop LLM → herramientas → LLM está en `agente.py`, en unas 100 líneas.
 - **Por qué:** para entender qué hace un framework por debajo (historial, ejecución de herramientas, límites, salida estructurada) y poder explicarlo.
 - **Alternativas válidas:**
   - *LangGraph:* conviene con estado persistente, pausas humanas en medio del loop o varios agentes.

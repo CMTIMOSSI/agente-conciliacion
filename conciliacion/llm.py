@@ -65,6 +65,8 @@ class ClaudeLLM(LLM):
                 bloques = [{"type": "text", "text": m["texto"]}] if m.get("texto") else []
                 bloques += [{"type": "tool_use", "id": l.id, "name": l.nombre, "input": l.argumentos}
                             for l in m.get("llamadas", [])]
+                if not bloques:  # la API rechaza un mensaje del asistente vacío
+                    bloques = [{"type": "text", "text": "(sin respuesta)"}]
                 salida.append({"role": "assistant", "content": bloques})
             elif m["rol"] == "resultados":
                 salida.append({"role": "user", "content": [

@@ -57,8 +57,19 @@ Capa 3  PERSONA         (python -m conciliacion ajustes)   aprueba o rechaza
    Nunca se inventa una explicación.
 ```
 
-### Qué es "el historial"
-El modelo no tiene memoria entre llamadas. En cada vuelta se le manda **toda la conversación**: el pedido, lo que pidió y lo que le devolvieron las herramientas. Por eso los resultados de las herramientas son compactos (máximo 40 filas y totales calculados): cada fila se paga en tokens en todas las vueltas siguientes.
+### Qué es "el historial" y por qué se compacta
+El modelo no tiene memoria entre llamadas. En cada vuelta se le manda **toda la conversación**: el pedido, lo que pidió y lo que le devolvieron las herramientas. Cada fila devuelta se paga en todas las vueltas siguientes, y si se pasa la ventana de contexto, Ollama corta el principio sin avisar (a veces, las instrucciones).
+
+Tres controles (`herramientas.py` y `compactar` en `agente.py`):
+1. Las herramientas devuelven como máximo 40 filas, con totales calculados en SQL.
+2. Un resultado de más de 6.000 caracteres se recorta y se le pide al modelo que filtre mejor.
+3. Antes de cada llamada, los resultados viejos se recortan. Se conservan completos el primero (diferencias y hallazgos) y los 4 más recientes.
+
+### Robustez con modelos locales
+Los modelos chicos fallan de formas conocidas, y se corrigen en código:
+- Mandan `"1"` en lugar de `1`, o `"35,000"`: se convierten según el esquema de la herramienta.
+- Inventan parámetros: se ignoran y se le avisa al modelo en el resultado.
+- Escriben la llamada en el texto (`<tool_call>{...}`) en lugar de usar el formato: se rescata.
 
 ### Por qué el informe final es una herramienta
 `entregar_informe` tiene un esquema JSON. Que el modelo "llame" a esa herramienta es la forma más confiable de obtener una salida estructurada, y deja un único punto donde validar.
@@ -77,8 +88,15 @@ El modelo no tiene memoria entre llamadas. En cada vuelta se le manda **toda la 
 | Cambia la diferencia para que cierre | Se compara contra la diferencia real | `agente.py` | **No** |
 | Inventa causas | Regla en el prompt + escenarios E8–E10 en las evals | `prompts.py`, evals | Sí: por eso se mide |
 | Gasta sin motivo | Sin diferencia no se llama al LLM | `agente.py` | **No** |
+| Pierde las instrucciones por contexto lleno | Resultados acotados y compactación del historial | `herramientas.py`, `agente.py` | **No** |
 
 La columna de la derecha es la idea central: **todo lo que se puede garantizar en código o en la base, no se le pide al modelo**. El prompt solo cubre lo que no se puede verificar mecánicamente, y eso se mide con evals.
+
+## Trazas: cada investigación es auditable
+
+`investigar(..., traza=[])` registra cada decisión del modelo (lo que razonó y qué pidió), cada consulta con sus argumentos y su resultado, los rechazos de la validación y los tiempos. `demo` y `evals` las guardan en `trazas/` como JSON. A partir de ahí:
+- `python -m conciliacion visor` las muestra paso a paso, con el puente de conciliación.
+- `python -m conciliacion analizar` clasifica las fallas en el primer punto donde se rompe la investigación.
 
 ## Las herramientas
 

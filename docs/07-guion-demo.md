@@ -39,7 +39,7 @@ Escenarios con respuesta conocida, 3 corridas cada uno, comparados con la línea
 Porque los datos contables no deberían salir de la entidad y el costo es fijo. El modelo es intercambiable con Claude por configuración, y las mismas evals miden cuánto se pierde.
 
 **¿Por qué no usaste LangGraph?**
-Para entender el loop por dentro. Son unas 90 líneas. LangGraph conviene cuando hace falta estado persistente, pausas humanas a mitad del loop o varios agentes coordinados.
+Para entender el loop por dentro. Son unas 100 líneas. LangGraph conviene cuando hace falta estado persistente, pausas humanas a mitad del loop o varios agentes coordinados.
 
 **¿Qué pasa si el agente se equivoca en producción?**
 No contabiliza nada: propone borradores que aprueba una persona. Lo peor que puede pasar es una investigación inútil, y queda trazada para revisarla.

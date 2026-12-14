@@ -29,6 +29,28 @@ from .prompts import SISTEMA, pedido_inicial
 
 MAX_ENTREGAS_RECHAZADAS = 3
 MAX_RESPUESTAS_SIN_HERRAMIENTA = 2
+RESULTADOS_COMPLETOS = 4      # los últimos N resultados van completos
+CHARS_RESULTADO_VIEJO = 600   # los anteriores, recortados
+
+
+def compactar(mensajes: list[dict]) -> list[dict]:
+    """Gestión de contexto: el modelo recibe TODO el historial en cada vuelta. Sin control,
+    una investigación larga supera la ventana y Ollama corta el principio sin avisar
+    (a veces, las instrucciones). Se recortan los resultados viejos; se conservan completos
+    el primero (diferencias y hallazgos, que se usan hasta el final) y los últimos."""
+    indices = [i for i, m in enumerate(mensajes) if m["rol"] == "resultados"]
+    viejos = set(indices[1:-RESULTADOS_COMPLETOS]) if len(indices) > RESULTADOS_COMPLETOS + 1 else set()
+    if not viejos:
+        return mensajes
+    salida = []
+    for i, m in enumerate(mensajes):
+        if i in viejos:
+            m = {**m, "resultados": [
+                {**r, "contenido": r["contenido"] if len(r["contenido"]) <= CHARS_RESULTADO_VIEJO else
+                 r["contenido"][:CHARS_RESULTADO_VIEJO] + " ...[resultado anterior recortado; repetí la "
+                 "consulta si lo necesitás completo]"} for r in m["resultados"]]}
+        salida.append(m)
+    return salida
 
 
 def _validar_entrega(argumentos: dict, cierre_id: int, difs_reales: dict[str, float]):
@@ -86,7 +108,7 @@ def investigar(cierre_id: int, llm: LLM, conn=None, verbose: bool = False,
             # Guardrail 2: presupuesto agotado → solo puede entregar.
             agotado = pasos >= max_pasos
             t0 = time.perf_counter()
-            resp = llm.responder(SISTEMA, mensajes,
+            resp = llm.responder(SISTEMA, compactar(mensajes),
                                  entregar if agotado else herramientas.DEFINICIONES,
                                  forzar="entregar_informe" if agotado else None)
             tokens_in += resp.tokens_entrada

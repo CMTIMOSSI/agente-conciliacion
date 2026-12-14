@@ -10,7 +10,9 @@
 - `make datos` pasa a ser `python -m conciliacion datos`: `make` no viene instalado en Windows.
 - Si no hay diferencia (E9), **no se llama al agente**: lo decide el código, costo cero.
 - Se agrega la tabla `ajustes_propuestos` (borradores) y un rol de base de datos de solo lectura para el agente.
-- El modelo es intercambiable: Claude por API (principal) u Ollama local (comparación).
+- El modelo es intercambiable. **Principal: Ollama local** (`qwen2.5:7b`, gratis, los datos no salen de la máquina). Comparación: Claude por API.
+- La salida es un informe por cierre con una entrada por cuenta (ver `conciliacion/modelos.py`), en lugar de un JSON por cuenta.
+- Se agregan trazas de cada investigación, un visor HTML para la demo, análisis de errores automático y un chequeo previo (`verificar`).
 
 ## 1. Por qué este proyecto
 
@@ -170,8 +172,9 @@ Todas son de solo lectura, con parámetros. **No hay SQL libre:** es más seguro
 
 ## 9. Modelo de lenguaje
 
-- **Principal:** API de Claude con tool use. El manual es sintético, así que no hay datos confidenciales en juego.
-- **Comparación opcional:** un modelo local en Ollama con soporte de tool use (por ejemplo, qwen2.5 de 7B o más). El de 3B del proyecto RAG no es confiable eligiendo herramientas.
+- **Principal (v2):** Ollama local con un modelo con tool use (`qwen2.5:7b`). Gratis y los datos no salen de la máquina.
+- *(v1 decía: API de Claude con tool use. Queda como comparación.)*
+- **Comparación:** Claude Haiku por API. El modelo de 3B del proyecto RAG no es confiable eligiendo herramientas.
 - **Decisión documentada en el README:** cuándo conviene local (datos confidenciales, costo fijo) y cuándo nube (calidad de razonamiento y de selección de herramientas).
 
 ## 10. Evaluación
@@ -234,7 +237,7 @@ La estimación es orientativa y supone dedicación parcial.
 
 ## 13. Stack
 
-- Python 3.11+, SDK de Anthropic (tool use), Pydantic (salida estructurada), psycopg (Postgres).
+- Python 3.10+, Ollama (o SDK de Anthropic), Pydantic (salida estructurada), psycopg (Postgres).
 - Postgres + pgvector (instancia existente) y la ingesta en n8n para el manual.
 - pytest para las evals.
 - Sin framework de agentes en la primera versión: el loop se escribe a mano para entenderlo. LangGraph queda como mejora posterior, si un aviso lo pide.

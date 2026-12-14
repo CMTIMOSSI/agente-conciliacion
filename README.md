@@ -65,7 +65,7 @@ ollama pull qwen2.5:7b
 
 python -m conciliacion esquema      # crea el esquema y el rol del agente
 python -m conciliacion datos        # genera y verifica los 11 escenarios
-python -m pytest -q                 # 58 tests, sin modelo
+python -m pytest -q                 # 63 tests: usan Postgres, no el modelo (recrean el esquema)
 python -m conciliacion verificar    # base, Ollama, modelo y manual: todo responde
 ```
 
@@ -102,7 +102,7 @@ GitHub → Settings → Pages → *Deploy from a branch* → `main` y carpeta `/
 conciliacion/   escenarios · deterministico (SQL) · herramientas · manual (RAG) · prompts
                 agente (el loop) · llm (Ollama / Claude) · evals · analisis · trazas · visor
 sql/            esquema y rol de solo lectura
-tests/          58 tests: datos, chequeos, herramientas, loop, guardrails, evals, visor
+tests/          63 tests: datos, chequeos, herramientas, loop, guardrails, evals, visor, CLI
 docs/           documentación, manual (md y PDF) y demo (visor)
 evals/          resultados por modelo y análisis de errores
 trazas/         registro de cada investigación
