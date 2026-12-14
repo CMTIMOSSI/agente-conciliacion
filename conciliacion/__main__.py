@@ -8,7 +8,9 @@
   python -m conciliacion ajustes                 lista los borradores de ajuste
   python -m conciliacion ajustes --aprobar AJ-1-001 --usuario cinthya
   python -m conciliacion evals [--modos workflow] [--escenarios E5 E7] [--repeticiones 1]
+  python -m conciliacion verificar               chequea base, Ollama, modelo y manual antes de correr
   python -m conciliacion demo E11                el agente investiga un escenario, paso a paso
+  python -m conciliacion analizar [carpeta]      análisis de errores de la última corrida de evals
   python -m conciliacion visor                   genera docs/demo/index.html con las trazas
 """
 import argparse
@@ -44,6 +46,9 @@ def main(argv=None) -> int:
     de.add_argument("--proveedor", choices=["anthropic", "ollama"])
     de.add_argument("--modelo")
     sub.add_parser("visor")
+    sub.add_parser("verificar")
+    an = sub.add_parser("analizar")
+    an.add_argument("carpeta", nargs="?")
     ev = sub.add_parser("evals")
     ev.add_argument("--modos", nargs="+", default=["workflow", "hibrido"], choices=["workflow", "hibrido"])
     ev.add_argument("--escenarios", nargs="+", choices=escenarios.ESCENARIOS)
@@ -112,6 +117,14 @@ def main(argv=None) -> int:
     elif a.comando == "demo":
         _demo(a.escenario, a.proveedor, a.modelo)
 
+    elif a.comando == "verificar":
+        from .verificar import verificar
+        return 0 if verificar() else 1
+
+    elif a.comando == "analizar":
+        from .analisis import analizar
+        print(f"Análisis guardado en {analizar(a.carpeta)}")
+
     elif a.comando == "visor":
         from .visor import generar
         print(f"Visor generado: {generar()}")
@@ -126,10 +139,16 @@ def main(argv=None) -> int:
             else:
                 from .llm import crear_llm
                 llm = crear_llm(a.proveedor, a.modelo)
-        filas = evals.correr(a.modos, a.escenarios, a.repeticiones, llm, a.verbose)
         titulo = f"{llm.nombre}/{llm.modelo}" if llm else "solo workflow"
+        filas = evals.correr(a.modos, a.escenarios, a.repeticiones, llm, a.verbose,
+                             al_terminar_escenario=lambda f: evals.guardar(f, titulo))  # guarda el avance
         print(evals.tabla_markdown(filas, titulo))
         print(f"\nGuardado en {evals.guardar(filas, titulo)}")
+        if llm:
+            from .analisis import analizar
+            from .visor import generar
+            print(f"Análisis de errores: {analizar()}")
+            print(f"Visor: {generar()}")
     return 0
 
 

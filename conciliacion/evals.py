@@ -49,57 +49,88 @@ def puntuar(informe, esperado: list[dict]) -> dict:
             "falsos_culpables": falsos, "residuo_ok": residuo_ok}
 
 
+def _una_corrida(esc: str, modo: str, llm, verbose: bool, id_corrida: str) -> dict:
+    escenarios.cargar(esc)  # datos limpios en cada corrida (incluye ajustes)
+    with conectar_admin() as adm:
+        esp = esperados(adm, esc)
+    with conectar_agente() as conn:
+        difs = deterministico.diferencias(conn, 1)
+        workflow = deterministico.informe_workflow(conn, 1)
+    if modo == "workflow":
+        p = puntuar(workflow, esp)
+        return {**p, "pasos": 0, "costo": 0.0, "latencia": workflow.latencia_s, "error": None}
+    pasos_traza = []
+    informe = agente.investigar(1, llm, verbose=verbose, traza=pasos_traza)
+    p = puntuar(informe, esp)
+    trazas.guardar(trazas.armar(
+        esc, escenarios.DESCRIPCIONES[esc], f"{llm.nombre}/{llm.modelo}", difs,
+        pasos_traza, informe, workflow, esp, p, origen="evals"), subcarpeta=id_corrida)
+    return {**p, "pasos": informe.pasos, "costo": informe.costo_usd, "latencia": informe.latencia_s,
+            "error": None}
+
+
+def _resumir(esc: str, modo: str, corridas: list[dict]) -> dict:
+    validas = [c for c in corridas if c["error"] is None] or [{"pasos": 0, "costo": 0, "latencia": 0}]
+    return {
+        "escenario": esc, "descripcion": escenarios.DESCRIPCIONES[esc], "modo": modo,
+        "aciertos": sum(bool(c.get("acierto")) for c in corridas), "corridas": len(corridas),
+        "errores": sum(c["error"] is not None for c in corridas),
+        "falsos_culpables": max(c.get("falsos_culpables", 0) for c in corridas),
+        "pasos": statistics.mean(c["pasos"] for c in validas),
+        "costo_usd": statistics.mean(c["costo"] for c in validas),
+        "latencia_s": statistics.mean(c["latencia"] for c in validas),
+    }
+
+
 def correr(modos=("workflow", "hibrido"), escenarios_a_correr=None, repeticiones=None,
-           llm=None, verbose=False) -> list[dict]:
+           llm=None, verbose=False, al_terminar_escenario=None) -> list[dict]:
+    """Corre las evals. Pensado para correr solo durante horas:
+    - si una corrida falla (Ollama caído, timeout), se anota como error y se sigue;
+    - al terminar cada escenario se llama a `al_terminar_escenario(filas)` para guardar el avance;
+    - muestra el progreso y una estimación del tiempo restante."""
+    import time
+    import traceback
+
     escenarios_a_correr = escenarios_a_correr or escenarios.ESCENARIOS
     repeticiones = repeticiones or CONFIG.evals_repeticiones
     id_corrida = f"evals_{datetime.now():%Y%m%d-%H%M}"
-    filas = []
-    for esc in escenarios_a_correr:
-        for modo in modos:
-            reps = 1 if modo == "workflow" else repeticiones  # el workflow es determinístico
-            corridas = []
-            for i in range(reps):
-                escenarios.cargar(esc)  # datos limpios en cada corrida (incluye ajustes)
-                with conectar_admin() as adm:
-                    esp = esperados(adm, esc)
-                pasos_traza = []
-                with conectar_agente() as conn:
-                    difs = deterministico.diferencias(conn, 1)
-                    workflow = deterministico.informe_workflow(conn, 1)
-                if modo == "workflow":
-                    informe = workflow
-                else:
-                    informe = agente.investigar(1, llm, verbose=verbose, traza=pasos_traza)
-                p = puntuar(informe, esp)
-                if modo == "hibrido":
-                    trazas.guardar(trazas.armar(
-                        esc, escenarios.DESCRIPCIONES[esc], f"{llm.nombre}/{llm.modelo}", difs,
-                        pasos_traza, informe, workflow, esp, p, origen="evals"), subcarpeta=id_corrida)
-                corridas.append({**p, "pasos": informe.pasos, "costo": informe.costo_usd,
-                                 "latencia": informe.latencia_s})
+    plan = [(e, m, 1 if m == "workflow" else repeticiones) for e in escenarios_a_correr for m in modos]
+    total = sum(r for _, m, r in plan if m == "hibrido") or 1
+    hechas, inicio, filas = 0, time.perf_counter(), []
+    for esc, modo, reps in plan:
+        corridas = []
+        for i in range(reps):
+            try:
+                c = _una_corrida(esc, modo, llm, verbose, id_corrida)
+            except Exception as e:  # una corrida rota no tira abajo la noche entera
+                c = {"acierto": False, "falsos_culpables": 0, "pasos": 0, "costo": 0, "latencia": 0,
+                     "error": f"{type(e).__name__}: {e}"}
                 if verbose:
-                    print(f"{esc} {modo} #{i + 1}: {'OK' if p['acierto'] else 'FALLA'} {p}")
-            filas.append({
-                "escenario": esc, "descripcion": escenarios.DESCRIPCIONES[esc], "modo": modo,
-                "aciertos": sum(c["acierto"] for c in corridas), "corridas": reps,
-                "falsos_culpables": max(c["falsos_culpables"] for c in corridas),
-                "pasos": statistics.mean(c["pasos"] for c in corridas),
-                "costo_usd": statistics.mean(c["costo"] for c in corridas),
-                "latencia_s": statistics.mean(c["latencia"] for c in corridas),
-            })
+                    traceback.print_exc()
+            corridas.append(c)
+            if modo == "hibrido":
+                hechas += 1
+                transcurrido = time.perf_counter() - inicio
+                resta = transcurrido / hechas * (total - hechas)
+                estado = "ERROR " + c["error"][:80] if c["error"] else ("acierto" if c["acierto"] else "falla")
+                print(f"[{hechas}/{total}] {esc} #{i + 1}: {estado} · {c['latencia']:.0f}s · "
+                      f"faltan ~{resta / 60:.0f} min", flush=True)
+        filas.append(_resumir(esc, modo, corridas))
+        if al_terminar_escenario:
+            al_terminar_escenario(filas)
     return filas
 
 
 def tabla_markdown(filas: list[dict], titulo: str = "") -> str:
     lineas = [f"# Resultados de evals{(' — ' + titulo) if titulo else ''}",
               f"_Generado: {datetime.now():%Y-%m-%d %H:%M}_", "",
-              "| Esc. | Descripción | Modo | Aciertos | Falsos culpables | Pasos | Costo USD | Latencia s |",
-              "|---|---|---|---|---|---|---|---|"]
+              "| Esc. | Descripción | Modo | Aciertos | Falsos culpables | Errores | Pasos | Costo USD | Latencia s |",
+              "|---|---|---|---|---|---|---|---|---|"]
     for f in filas:
         lineas.append(
             f"| {f['escenario']} | {f['descripcion']} | {f['modo']} | {f['aciertos']}/{f['corridas']} | "
-            f"{f['falsos_culpables']} | {f['pasos']:.1f} | {f['costo_usd']:.4f} | {f['latencia_s']:.1f} |")
+            f"{f['falsos_culpables']} | {f.get('errores', 0)} | {f['pasos']:.1f} | {f['costo_usd']:.4f} | "
+            f"{f['latencia_s']:.1f} |")
     lineas += ["", "## Totales por modo", "", "| Modo | Escenarios resueltos (todas las corridas) | Costo total USD |",
                "|---|---|---|"]
     for modo in sorted({f["modo"] for f in filas}):
