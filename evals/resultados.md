@@ -1,5 +1,5 @@
 # Resultados de evals — solo workflow
-_Generado: 2026-12-14 20:05_
+_Generado: 2026-12-14 20:19_
 
 | Esc. | Descripción | Modo | Aciertos | Falsos culpables | Pasos | Costo USD | Latencia s |
 |---|---|---|---|---|---|---|---|

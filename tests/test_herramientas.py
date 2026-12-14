@@ -38,9 +38,25 @@ def test_operaciones_por_tipo(conn_agente):
     assert json.loads(salida)["total_operaciones"] == 1
 
 
-def test_parametros_invalidos_vuelven_como_error(conn_agente):
+def test_parametro_inventado_se_ignora_y_se_avisa(conn_agente):
     escenarios.cargar("E1")
-    salida, error = herramientas.ejecutar(_ctx(conn_agente), "buscar_asientos", {"columna": "x"})
+    salida, error = herramientas.ejecutar(_ctx(conn_agente), "buscar_asientos",
+                                          {"columna": "x", "cuenta": "1312"})
+    datos = json.loads(salida)
+    assert not error and "columna" in datos["avisos"][0]
+    assert {t["cuenta"] for t in datos["totales_por_cuenta"]} == {"1312"}
+
+
+def test_tipos_se_corrigen(conn_agente):
+    escenarios.cargar("E11")
+    salida, error = herramientas.ejecutar(_ctx(conn_agente), "buscar_asientos",
+                                          {"importe": "18,000", "nro_asiento": "1063", "origen": None})
+    assert not error and json.loads(salida)["total_lineas"] == 2  # debe y haber
+
+
+def test_falta_parametro_obligatorio(conn_agente):
+    escenarios.cargar("E1")
+    salida, error = herramientas.ejecutar(_ctx(conn_agente), "proponer_ajuste", {"causa": "x"})
     assert error and "inválidos" in salida
 
 

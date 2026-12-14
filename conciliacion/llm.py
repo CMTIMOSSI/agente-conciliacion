@@ -118,7 +118,8 @@ class OllamaLLM(LLM):
             sistema += f"\n\nAHORA: respondé únicamente llamando a la herramienta {forzar}."
         resp = self.http.post("/api/chat", json={
             "model": self.modelo, "messages": self._mensajes(sistema, mensajes), "tools": tools,
-            "stream": False, "options": {"temperature": 0, "num_ctx": 16384},
+            "stream": False, "keep_alive": "30m",
+            "options": {"temperature": 0, "num_ctx": CONFIG.ollama_num_ctx},
         })
         resp.raise_for_status()
         data = resp.json()
@@ -133,7 +134,34 @@ class OllamaLLM(LLM):
                 except json.JSONDecodeError:
                     args = {}
             r.llamadas.append(Llamada(f"call_{uuid.uuid4().hex[:8]}", tc["function"]["name"], args))
+        if not r.llamadas:
+            # Modelos chicos a veces escriben la llamada en el texto en lugar de usar tool_calls.
+            nombres = {h["name"] for h in herramientas}
+            r.llamadas = llamadas_en_texto(r.texto, nombres)
         return r
+
+
+def llamadas_en_texto(texto: str, nombres: set[str]) -> list[Llamada]:
+    """Rescata llamadas escritas como JSON en el texto: <tool_call>{...}</tool_call> o ```json {...}```."""
+    llamadas = []
+    decoder = json.JSONDecoder()
+    i = 0
+    while (i := texto.find("{", i)) != -1:
+        try:
+            obj, fin = decoder.raw_decode(texto, i)
+        except json.JSONDecodeError:
+            i += 1
+            continue
+        if isinstance(obj, dict) and obj.get("name") in nombres:
+            args = obj.get("arguments", obj.get("parameters", {}))
+            if isinstance(args, str):
+                try:
+                    args = json.loads(args)
+                except json.JSONDecodeError:
+                    args = {}
+            llamadas.append(Llamada(f"txt_{uuid.uuid4().hex[:8]}", obj["name"], args or {}))
+        i = fin
+    return llamadas
 
 
 def crear_llm(proveedor: str | None = None, modelo: str | None = None) -> LLM:

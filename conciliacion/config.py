@@ -38,11 +38,13 @@ class Config:
     db_password_admin: str = os.getenv("DB_PASSWORD", os.getenv("POSTGRES_PASSWORD", ""))
     db_password_agente: str = os.getenv("AGENTE_DB_PASSWORD", "")
 
-    llm_proveedor: str = os.getenv("LLM_PROVEEDOR", "anthropic")  # anthropic | ollama
+    llm_proveedor: str = os.getenv("LLM_PROVEEDOR", "ollama")  # ollama | anthropic
     anthropic_modelo: str = os.getenv("ANTHROPIC_MODELO", "claude-haiku-5-5")
     ollama_url: str = os.getenv("OLLAMA_URL", "http://localhost:11434")
     ollama_modelo: str = os.getenv("OLLAMA_MODELO", "qwen2.5:7b")
     ollama_embeddings: str = os.getenv("OLLAMA_EMBEDDINGS", "nomic-embed-text")
+    ollama_num_ctx: int = int(os.getenv("OLLAMA_NUM_CTX", "16384"))  # Ollama corta en silencio si es chico
+    max_chars_resultado: int = int(os.getenv("MAX_CHARS_RESULTADO", "6000"))
 
     manual_backend: str = os.getenv("MANUAL_BACKEND", "local")  # local | pgvector
     manual_tabla_pgvector: str = os.getenv("MANUAL_TABLA_PGVECTOR", "public.rag_documentos")

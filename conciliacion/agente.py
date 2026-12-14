@@ -56,8 +56,12 @@ def _validar_entrega(argumentos: dict, cierre_id: int, difs_reales: dict[str, fl
 
 
 def investigar(cierre_id: int, llm: LLM, conn=None, verbose: bool = False,
-               max_pasos_por_diferencia: int | None = None) -> InformeCierre:
+               max_pasos_por_diferencia: int | None = None,
+               traza: list | None = None) -> InformeCierre:
+    """Investiga las diferencias del cierre. Si se pasa `traza` (una lista), se registra
+    cada paso: qué decidió el modelo, qué devolvió cada herramienta y cuánto tardó."""
     inicio = time.perf_counter()
+    traza = traza if traza is not None else []
     propia = conn is None
     conn = conn or conectar_agente()
     try:
@@ -81,11 +85,16 @@ def investigar(cierre_id: int, llm: LLM, conn=None, verbose: bool = False,
         while informe is None:
             # Guardrail 2: presupuesto agotado → solo puede entregar.
             agotado = pasos >= max_pasos
+            t0 = time.perf_counter()
             resp = llm.responder(SISTEMA, mensajes,
                                  entregar if agotado else herramientas.DEFINICIONES,
                                  forzar="entregar_informe" if agotado else None)
             tokens_in += resp.tokens_entrada
             tokens_out += resp.tokens_salida
+            traza.append({"tipo": "modelo", "texto": resp.texto, "forzado": agotado,
+                          "pide": [l.nombre for l in resp.llamadas],
+                          "tokens_entrada": resp.tokens_entrada, "tokens_salida": resp.tokens_salida,
+                          "segundos": round(time.perf_counter() - t0, 2)})
             mensajes.append({"rol": "asistente", "texto": resp.texto, "llamadas": resp.llamadas})
             if verbose and resp.texto:
                 print(f"  [modelo] {resp.texto[:300]}")
@@ -96,10 +105,12 @@ def investigar(cierre_id: int, llm: LLM, conn=None, verbose: bool = False,
                     break
                 mensajes.append({"rol": "usuario",
                                  "texto": "Entregá el resultado llamando a la herramienta entregar_informe."})
+                traza.append({"tipo": "recordatorio", "texto": "El modelo respondió sin usar herramientas."})
                 continue
 
             resultados = []
             for llamada in resp.llamadas:
+                t0 = time.perf_counter()
                 if llamada.nombre == "entregar_informe":
                     candidato, error = _validar_entrega(llamada.argumentos, cierre_id, difs_reales)
                     if candidato:
@@ -115,6 +126,10 @@ def investigar(cierre_id: int, llm: LLM, conn=None, verbose: bool = False,
                 else:
                     pasos += 1
                     contenido, es_error = herramientas.ejecutar(ctx, llamada.nombre, llamada.argumentos)
+                traza.append({"tipo": "entrega" if llamada.nombre == "entregar_informe" else "herramienta",
+                              "paso": pasos, "nombre": llamada.nombre, "argumentos": llamada.argumentos,
+                              "resultado": contenido, "es_error": es_error,
+                              "segundos": round(time.perf_counter() - t0, 2)})
                 if verbose:
                     print(f"  [{pasos:>2}] {llamada.nombre}({llamada.argumentos}) "
                           f"-> {'ERROR ' if es_error else ''}{contenido[:160]}")

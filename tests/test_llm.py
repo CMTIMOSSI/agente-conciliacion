@@ -56,3 +56,22 @@ def test_ollama_respuesta_con_argumentos_en_texto():
     r = llm.responder("sis", MENSAJES, HERRAMIENTA)
     assert r.llamadas[0].argumentos == {"cierre_id": 1}
     assert llm.costo_usd(r.tokens_entrada, r.tokens_salida) == 0.0  # local: sin costo por token
+
+
+def test_llamada_escrita_en_el_texto():
+    from conciliacion.llm import llamadas_en_texto
+    texto = 'Voy a buscar.\n<tool_call>\n{"name": "buscar_asientos", "arguments": {"cuenta": "1311"}}\n</tool_call>'
+    ll = llamadas_en_texto(texto, {"buscar_asientos"})
+    assert [(l.nombre, l.argumentos) for l in ll] == [("buscar_asientos", {"cuenta": "1311"})]
+    assert llamadas_en_texto('{"name": "rm_rf", "arguments": {}}', {"buscar_asientos"}) == []
+
+
+def test_ollama_rescata_llamada_en_texto():
+    llm = OllamaLLM.__new__(OllamaLLM)
+    llm.modelo = "qwen2.5:7b"
+    datos = {"message": {"content": '```json\n{"name": "obtener_diferencias", "arguments": {"cierre_id": 1}}\n```'}}
+    llm.http = SimpleNamespace(post=lambda *a, **k: SimpleNamespace(raise_for_status=lambda: None,
+                                                                     json=lambda: datos))
+    r = llm.responder("sis", MENSAJES, [{"name": "obtener_diferencias", "description": "d",
+                                         "input_schema": {"type": "object"}}])
+    assert r.llamadas[0].nombre == "obtener_diferencias"

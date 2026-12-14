@@ -1,0 +1,372 @@
+{
+ "version": 1,
+ "origen": "ejemplo",
+ "escenario": "E7",
+ "descripcion": "Combinada: no contabilizada + parametría incorrecta",
+ "modelo": "ejemplo/guion",
+ "fecha": "2026-12-14T20:19:31",
+ "diferencias": [
+  {
+   "cuenta": "1311",
+   "nombre": "Préstamos personales - capital vigente",
+   "saldo_mayor": 1966000.0,
+   "saldo_core": 2048000.0,
+   "diferencia": -82000.0
+  },
+  {
+   "cuenta": "1312",
+   "nombre": "Préstamos personales - capital vencido",
+   "saldo_mayor": 267000.0,
+   "saldo_core": 150000.0,
+   "diferencia": 117000.0
+  }
+ ],
+ "pasos": [
+  {
+   "tipo": "modelo",
+   "texto": "Arranco por las diferencias y los chequeos automáticos.",
+   "forzado": false,
+   "pide": [
+    "obtener_diferencias"
+   ],
+   "tokens_entrada": 0,
+   "tokens_salida": 0,
+   "segundos": 0.0
+  },
+  {
+   "tipo": "herramienta",
+   "paso": 1,
+   "nombre": "obtener_diferencias",
+   "argumentos": {
+    "cierre_id": 1
+   },
+   "resultado": "{\"cierre\": {\"id\": 1, \"fecha\": \"2026-11-30\", \"hora_corte_mayor\": \"2026-11-30 23:30:00\", \"hora_foto_core\": \"2026-11-30 23:59:00\"}, \"diferencias\": [{\"cuenta\": \"1311\", \"nombre\": \"Préstamos personales - capital vigente\", \"saldo_mayor\": 1966000.0, \"saldo_core\": 2048000.0, \"diferencia\": -82000.0}, {\"cuenta\": \"1312\", \"nombre\": \"Préstamos personales - capital vencido\", \"saldo_mayor\": 267000.0, \"saldo_core\": 150000.0, \"diferencia\": 117000.0}], \"hallazgos_chequeos\": [{\"chequeo\": \"C3\", \"tipo\": \"no_contabilizada\", \"descripcion\": \"Operación OP-5066 (COBRO_VIGENTE, 35,000) del 20/11 11:00 sin asiento\", \"evidencia\": [\"OP-5066\"], \"efecto\": {\"1311\": 35000.0}}], \"convencion\": \"diferencia = saldo mayor - saldo core; saldo = debe - haber\"}",
+   "es_error": false,
+   "segundos": 0.0
+  },
+  {
+   "tipo": "modelo",
+   "texto": "C3 explica +35.000 en 1311 (OP-5066 sin asiento). Lo verifico.",
+   "forzado": false,
+   "pide": [
+    "buscar_asientos"
+   ],
+   "tokens_entrada": 0,
+   "tokens_salida": 0,
+   "segundos": 0.0
+  },
+  {
+   "tipo": "herramienta",
+   "paso": 2,
+   "nombre": "buscar_asientos",
+   "argumentos": {
+    "referencia": "OP-5066"
+   },
+   "resultado": "{\"lineas\": [], \"totales_por_cuenta\": [], \"mostradas\": 0, \"total_lineas\": 0}",
+   "es_error": false,
+   "segundos": 0.0
+  },
+  {
+   "tipo": "modelo",
+   "texto": "Confirmado: no hay asiento. Quedan −117.000 en 1311 y +117.000 en 1312, misma cifra con signo opuesto. Sin cambios de estado en el corte, sospecho de la imputación. Miro la parametría.",
+   "forzado": false,
+   "pide": [
+    "obtener_parametria"
+   ],
+   "tokens_entrada": 0,
+   "tokens_salida": 0,
+   "segundos": 0.0
+  },
+  {
+   "tipo": "herramienta",
+   "paso": 3,
+   "nombre": "obtener_parametria",
+   "argumentos": {
+    "producto": "PERSONAL"
+   },
+   "resultado": "{\"parametria\": [{\"producto\": \"PERSONAL\", \"tipo_evento\": \"COBRO_VENCIDO\", \"estado\": \"vencida\", \"cuenta_debe\": \"1110\", \"cuenta_haber\": \"1311\"}, {\"producto\": \"PERSONAL\", \"tipo_evento\": \"COBRO_VIGENTE\", \"estado\": \"vigente\", \"cuenta_debe\": \"1110\", \"cuenta_haber\": \"1311\"}, {\"producto\": \"PERSONAL\", \"tipo_evento\": \"DESEMBOLSO\", \"estado\": \"vigente\", \"cuenta_debe\": \"1311\", \"cuenta_haber\": \"1110\"}, {\"producto\": \"PERSONAL\", \"tipo_evento\": \"PASE_VENCIDO\", \"estado\": \"vigente\", \"cuenta_debe\": \"1312\", \"cuenta_haber\": \"1311\"}, {\"producto\": \"PERSONAL\", \"tipo_evento\": \"REVERSA_COBRO\", \"estado\": \"vencida\", \"cuenta_debe\": \"1312\", \"cuenta_haber\": \"1110\"}, {\"producto\": \"PERSONAL\", \"tipo_evento\": \"REVERSA_COBRO\", \"estado\": \"vigente\", \"cuenta_debe\": \"1311\", \"cuenta_haber\": \"1110\"}]}",
+   "es_error": false,
+   "segundos": 0.0
+  },
+  {
+   "tipo": "modelo",
+   "texto": "La parametría acredita los cobros de vencidas en 1311. Verifico qué dice el manual.",
+   "forzado": false,
+   "pide": [
+    "buscar_manual"
+   ],
+   "tokens_entrada": 0,
+   "tokens_salida": 0,
+   "segundos": 0.0
+  },
+  {
+   "tipo": "herramienta",
+   "paso": 4,
+   "nombre": "buscar_manual",
+   "argumentos": {
+    "pregunta": "a qué cuenta se imputa el cobro de una cuota vencida"
+   },
+   "resultado": "{\"fragmentos\": [{\"archivo\": \"manual_imputacion_prestamos.md\", \"pagina\": 4, \"puntaje\": 17.34, \"texto\": \"## Página 4 — Imputación de eventos\\n\\nCada evento del core genera un asiento automático. La imputación correcta es:\\n\\n| Evento | Descripción | Debe | Haber |\\n|---|---|---|---|\\n| DESEMBOLSO | Acreditación del préstamo al cliente | 1311 | 1110 |\\n| PASE_VENCIDO | La cuota vigente pasa a vencida | 1312 | 1311 |\\n| COBRO_VIGENTE | Cobro de una cuota vigente | 1110 | 1311 |\\n| COBRO_VENCIDO | Cobro de una cuota vencida | 1110 | **1312** |\\n| REVERSA_COBRO | Anulación de un cobro (por ejemplo, rechazo del débito) | Cuenta del estado al que vuelve la cuota (1311 si vuelve a vigente, 1312 si vuelve a vencida) | 1110 |\\n\\nImportante: el cobro de una cuota vencida **siempre** se imputa al haber de la cuenta 1312, porque cancela capital vencido. Imputarlo a la cuenta 1311 deja la 1311 con saldo menor al inventario y la 1312 con saldo mayor, por el mismo importe.\\n\\nEl importe del asiento es el capital de la cuota afectada por el evento.\"}, {\"archivo\": \"manual_imputacion_prestamos.md\", \"pagina\": 3, \"puntaje\": 11.35, \"texto\": \"## Página 3 — Estados de una cuota\\n\\nUna cuota puede estar en tres estados:\\n\\n- **Vigente:** todavía no venció, o venció hace menos de un día y el proceso nocturno aún no la pasó a vencida.\\n- **Vencida:** pasó la fecha de vencimiento y no fue cobrada. El pase a vencido lo realiza el proceso nocturno de la madrugada siguiente al vencimiento.\\n- **Cancelada:** fue cobrada en su totalidad.\\n\\nTransiciones permitidas: vigente → vencida (pase a vencido), vigente → cancelada (cobro de cuota vigente), vencida → cancelada (cobro de cuota vencida) y cancelada → vigente o cancelada → vencida (reversa de un cobro). Cada transición queda registrada en el historial de estados del core con fecha y hora.\"}, {\"archivo\": \"manual_imputacion_prestamos.md\", \"pagina\": 2, \"puntaje\": 5.98, \"texto\": \"## Página 2 — Plan de cuentas aplicable\\n\\n| Cuenta | Nombre | Naturaleza | Se concilia contra el core |\\n|---|---|---|---|\\n| 1110 | Bancos — cuenta corriente BCRA | Deudora | No (se concilia contra extracto bancario) |\\n| 1311 | Préstamos personales — capital vigente | Deudora | Sí: capital de cuotas en estado vigente |\\n| 1312 | Préstamos personales — capital vencido | Deudora | Sí: capital de cuotas en estado vencida |\\n\\nRegla de inventario: el saldo de la cuenta 1311 debe ser igual a la suma del capital de las cuotas en estado vigente en el core a la hora de la foto de cierre. El saldo de la cuenta 1312 debe ser igual a la suma del capital de las cuotas en estado vencida. Las cuotas canceladas no tienen saldo contable.\"}]}",
+   "es_error": false,
+   "segundos": 0.0
+  },
+  {
+   "tipo": "modelo",
+   "texto": "El manual (p. 4) dice 1312. Cuantifico todos los cobros de vencidas.",
+   "forzado": false,
+   "pide": [
+    "buscar_operaciones_core"
+   ],
+   "tokens_entrada": 0,
+   "tokens_salida": 0,
+   "segundos": 0.0
+  },
+  {
+   "tipo": "herramienta",
+   "paso": 5,
+   "nombre": "buscar_operaciones_core",
+   "argumentos": {
+    "tipo_evento": "COBRO_VENCIDO"
+   },
+   "resultado": "{\"operaciones\": [{\"referencia_operacion\": \"OP-5010\", \"entidad\": \"cuota\", \"entidad_id\": 3103, \"tipo_evento\": \"COBRO_VENCIDO\", \"importe\": 20000.0, \"fecha_hora\": \"2026-07-25 15:00:00\"}, {\"referencia_operacion\": \"OP-5040\", \"entidad\": \"cuota\", \"entidad_id\": 3020, \"tipo_evento\": \"COBRO_VENCIDO\", \"importe\": 10000.0, \"fecha_hora\": \"2026-10-08 15:00:00\"}, {\"referencia_operacion\": \"OP-5052\", \"entidad\": \"cuota\", \"entidad_id\": 3082, \"tipo_evento\": \"COBRO_VENCIDO\", \"importe\": 20000.0, \"fecha_hora\": \"2026-10-27 15:00:00\"}, {\"referencia_operacion\": \"OP-5056\", \"entidad\": \"cuota\", \"entidad_id\": 3157, \"tipo_evento\": \"COBRO_VENCIDO\", \"importe\": 22000.0, \"fecha_hora\": \"2026-11-05 15:00:00\"}, {\"referencia_operacion\": \"OP-5060\", \"entidad\": \"cuota\", \"entidad_id\": 3007, \"tipo_evento\": \"COBRO_VENCIDO\", \"importe\": 25000.0, \"fecha_hora\": \"2026-11-09 15:00:00\"}, {\"referencia_operacion\": \"OP-5062\", \"entidad\": \"cuota\", \"entidad_id\": 3134, \"tipo_evento\": \"COBRO_VENCIDO\", \"importe\": 20000.0, \"fecha_hora\": \"2026-11-12 15:00:00\"}], \"totales_por_evento\": [{\"tipo_evento\": \"COBRO_VENCIDO\", \"cantidad\": 6, \"total\": 117000.0}], \"mostradas\": 6, \"total_operaciones\": 6}",
+   "es_error": false,
+   "segundos": 0.0
+  },
+  {
+   "tipo": "modelo",
+   "texto": "Total 117.000: explica exacto las dos cuentas. Propongo la reclasificación.",
+   "forzado": false,
+   "pide": [
+    "proponer_ajuste"
+   ],
+   "tokens_entrada": 0,
+   "tokens_salida": 0,
+   "segundos": 0.0
+  },
+  {
+   "tipo": "herramienta",
+   "paso": 6,
+   "nombre": "proponer_ajuste",
+   "argumentos": {
+    "causa": "parametria_incorrecta",
+    "cuenta_debe": "1311",
+    "cuenta_haber": "1312",
+    "importe": 117000,
+    "evidencia": "parametria COBRO_VENCIDO acredita 1311; manual p. 4 indica 1312; 6 cobros de vencidas"
+   },
+   "resultado": "{\"codigo\": \"AJ-1-001\", \"estado\": \"borrador\", \"nota\": \"Queda pendiente de aprobación humana. No se contabilizó nada.\"}",
+   "es_error": false,
+   "segundos": 0.0
+  },
+  {
+   "tipo": "modelo",
+   "texto": "Y el asiento faltante de OP-5066.",
+   "forzado": false,
+   "pide": [
+    "proponer_ajuste"
+   ],
+   "tokens_entrada": 0,
+   "tokens_salida": 0,
+   "segundos": 0.0
+  },
+  {
+   "tipo": "herramienta",
+   "paso": 7,
+   "nombre": "proponer_ajuste",
+   "argumentos": {
+    "causa": "no_contabilizada",
+    "cuenta_debe": "1110",
+    "cuenta_haber": "1311",
+    "importe": 35000,
+    "evidencia": "OP-5066 sin asiento; manual p. 8"
+   },
+   "resultado": "{\"codigo\": \"AJ-1-002\", \"estado\": \"borrador\", \"nota\": \"Queda pendiente de aprobación humana. No se contabilizó nada.\"}",
+   "es_error": false,
+   "segundos": 0.0
+  },
+  {
+   "tipo": "modelo",
+   "texto": "Explicado.",
+   "forzado": false,
+   "pide": [
+    "entregar_informe"
+   ],
+   "tokens_entrada": 0,
+   "tokens_salida": 0,
+   "segundos": 0.0
+  },
+  {
+   "tipo": "entrega",
+   "paso": 7,
+   "nombre": "entregar_informe",
+   "argumentos": {
+    "resumen": "Dos causas combinadas: un cobro sin contabilizar y la parametría de cobros de vencidas mal configurada. Se proponen dos ajustes y corregir la parametría.",
+    "cuentas": [
+     {
+      "cuenta": "1311",
+      "diferencia": -82000,
+      "residuo_no_explicado": 0,
+      "causas": [
+       {
+        "tipo": "no_contabilizada",
+        "monto": 35000,
+        "evidencia": [
+         "OP-5066",
+         "manual p. 8"
+        ],
+        "descripcion": "Cobro de cuota vigente del 20/11 sin asiento en el mayor."
+       },
+       {
+        "tipo": "parametria_incorrecta",
+        "monto": -117000,
+        "evidencia": [
+         "parametria COBRO_VENCIDO",
+         "manual p. 4",
+         "6 operaciones COBRO_VENCIDO"
+        ],
+        "descripcion": "Los cobros de cuotas vencidas se acreditan en 1311; el manual indica 1312."
+       }
+      ]
+     },
+     {
+      "cuenta": "1312",
+      "diferencia": 117000,
+      "residuo_no_explicado": 0,
+      "causas": [
+       {
+        "tipo": "parametria_incorrecta",
+        "monto": 117000,
+        "evidencia": [
+         "parametria COBRO_VENCIDO",
+         "manual p. 4"
+        ],
+        "descripcion": "Contrapartida: 1312 nunca recibió el haber de esos cobros."
+       }
+      ]
+     }
+    ]
+   },
+   "resultado": "Informe aceptado.",
+   "es_error": false,
+   "segundos": 0.0
+  }
+ ],
+ "informe": {
+  "cierre_id": 1,
+  "modo": "hibrido",
+  "cuentas": [
+   {
+    "cuenta": "1311",
+    "diferencia": -82000.0,
+    "causas": [
+     {
+      "tipo": "no_contabilizada",
+      "monto": 35000.0,
+      "evidencia": [
+       "OP-5066",
+       "manual p. 8"
+      ],
+      "descripcion": "Cobro de cuota vigente del 20/11 sin asiento en el mayor."
+     },
+     {
+      "tipo": "parametria_incorrecta",
+      "monto": -117000.0,
+      "evidencia": [
+       "parametria COBRO_VENCIDO",
+       "manual p. 4",
+       "6 operaciones COBRO_VENCIDO"
+      ],
+      "descripcion": "Los cobros de cuotas vencidas se acreditan en 1311; el manual indica 1312."
+     }
+    ],
+    "residuo_no_explicado": 0.0
+   },
+   {
+    "cuenta": "1312",
+    "diferencia": 117000.0,
+    "causas": [
+     {
+      "tipo": "parametria_incorrecta",
+      "monto": 117000.0,
+      "evidencia": [
+       "parametria COBRO_VENCIDO",
+       "manual p. 4"
+      ],
+      "descripcion": "Contrapartida: 1312 nunca recibió el haber de esos cobros."
+     }
+    ],
+    "residuo_no_explicado": 0.0
+   }
+  ],
+  "resumen": "Dos causas combinadas: un cobro sin contabilizar y la parametría de cobros de vencidas mal configurada. Se proponen dos ajustes y corregir la parametría.",
+  "ajustes_propuestos": [
+   "AJ-1-001",
+   "AJ-1-002"
+  ],
+  "pasos": 7,
+  "tokens_entrada": 0,
+  "tokens_salida": 0,
+  "costo_usd": 0.0,
+  "latencia_s": 0.01,
+  "incompleto": false
+ },
+ "workflow": {
+  "cierre_id": 1,
+  "modo": "workflow",
+  "cuentas": [
+   {
+    "cuenta": "1311",
+    "diferencia": -82000.0,
+    "causas": [
+     {
+      "tipo": "no_contabilizada",
+      "monto": 35000.0,
+      "evidencia": [
+       "OP-5066"
+      ],
+      "descripcion": "Operación OP-5066 (COBRO_VIGENTE, 35,000) del 20/11 11:00 sin asiento"
+     }
+    ],
+    "residuo_no_explicado": -117000.0
+   },
+   {
+    "cuenta": "1312",
+    "diferencia": 117000.0,
+    "causas": [],
+    "residuo_no_explicado": 117000.0
+   }
+  ],
+  "resumen": "Explicado con los chequeos C1-C4.",
+  "ajustes_propuestos": [],
+  "pasos": 0,
+  "tokens_entrada": 0,
+  "tokens_salida": 0,
+  "costo_usd": 0.0,
+  "latencia_s": 0.005,
+  "incompleto": false
+ },
+ "esperado": [
+  {
+   "causa": "no_contabilizada",
+   "cuenta": "1311",
+   "monto": 35000.0
+  },
+  {
+   "causa": "parametria_incorrecta",
+   "cuenta": "1311",
+   "monto": -117000.0
+  },
+  {
+   "causa": "parametria_incorrecta",
+   "cuenta": "1312",
+   "monto": 117000.0
+  }
+ ],
+ "puntaje": {
+  "acierto": true,
+  "encontradas": 3,
+  "esperadas": 3,
+  "falsos_culpables": 0,
+  "residuo_ok": true
+ }
+}

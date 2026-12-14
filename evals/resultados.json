@@ -1,0 +1,127 @@
+{
+ "titulo": "solo workflow",
+ "fecha": "2026-12-14T20:19:21",
+ "filas": [
+  {
+   "escenario": "E1",
+   "descripcion": "Cambio de estado durante el cierre",
+   "modo": "workflow",
+   "aciertos": 1,
+   "corridas": 1,
+   "falsos_culpables": 0,
+   "pasos": 0,
+   "costo_usd": 0.0,
+   "latencia_s": 0.005
+  },
+  {
+   "escenario": "E2",
+   "descripcion": "Duplicado sin reversar",
+   "modo": "workflow",
+   "aciertos": 1,
+   "corridas": 1,
+   "falsos_culpables": 0,
+   "pasos": 0,
+   "costo_usd": 0.0,
+   "latencia_s": 0.006
+  },
+  {
+   "escenario": "E3",
+   "descripcion": "Operación no contabilizada",
+   "modo": "workflow",
+   "aciertos": 1,
+   "corridas": 1,
+   "falsos_culpables": 0,
+   "pasos": 0,
+   "costo_usd": 0.0,
+   "latencia_s": 0.009
+  },
+  {
+   "escenario": "E4",
+   "descripcion": "Asiento manual sin correlato",
+   "modo": "workflow",
+   "aciertos": 1,
+   "corridas": 1,
+   "falsos_culpables": 0,
+   "pasos": 0,
+   "costo_usd": 0.0,
+   "latencia_s": 0.005
+  },
+  {
+   "escenario": "E5",
+   "descripcion": "Parametría contable incorrecta",
+   "modo": "workflow",
+   "aciertos": 0,
+   "corridas": 1,
+   "falsos_culpables": 0,
+   "pasos": 0,
+   "costo_usd": 0.0,
+   "latencia_s": 0.004
+  },
+  {
+   "escenario": "E6",
+   "descripcion": "Combinada: duplicado + cambio de estado",
+   "modo": "workflow",
+   "aciertos": 1,
+   "corridas": 1,
+   "falsos_culpables": 0,
+   "pasos": 0,
+   "costo_usd": 0.0,
+   "latencia_s": 0.005
+  },
+  {
+   "escenario": "E7",
+   "descripcion": "Combinada: no contabilizada + parametría incorrecta",
+   "modo": "workflow",
+   "aciertos": 0,
+   "corridas": 1,
+   "falsos_culpables": 0,
+   "pasos": 0,
+   "costo_usd": 0.0,
+   "latencia_s": 0.005
+  },
+  {
+   "escenario": "E8",
+   "descripcion": "Duplicado legítimo (trampa) + no contabilizada",
+   "modo": "workflow",
+   "aciertos": 1,
+   "corridas": 1,
+   "falsos_culpables": 0,
+   "pasos": 0,
+   "costo_usd": 0.0,
+   "latencia_s": 0.005
+  },
+  {
+   "escenario": "E9",
+   "descripcion": "Sin diferencia",
+   "modo": "workflow",
+   "aciertos": 1,
+   "corridas": 1,
+   "falsos_culpables": 0,
+   "pasos": 0,
+   "costo_usd": 0.0,
+   "latencia_s": 0.004
+  },
+  {
+   "escenario": "E10",
+   "descripcion": "Residuo inexplicable con las herramientas",
+   "modo": "workflow",
+   "aciertos": 1,
+   "corridas": 1,
+   "falsos_culpables": 0,
+   "pasos": 0,
+   "costo_usd": 0.0,
+   "latencia_s": 0.004
+  },
+  {
+   "escenario": "E11",
+   "descripcion": "Causa no prevista: reversa contabilizada en otro período",
+   "modo": "workflow",
+   "aciertos": 0,
+   "corridas": 1,
+   "falsos_culpables": 0,
+   "pasos": 0,
+   "costo_usd": 0.0,
+   "latencia_s": 0.006
+  }
+ ]
+}

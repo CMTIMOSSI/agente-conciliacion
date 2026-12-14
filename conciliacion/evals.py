@@ -9,7 +9,9 @@ import statistics
 from collections import defaultdict
 from datetime import datetime
 
-from . import agente, deterministico, escenarios
+import json
+
+from . import agente, deterministico, escenarios, trazas
 from .config import CONFIG, RAIZ
 from .db import conectar_admin, conectar_agente
 
@@ -51,6 +53,7 @@ def correr(modos=("workflow", "hibrido"), escenarios_a_correr=None, repeticiones
            llm=None, verbose=False) -> list[dict]:
     escenarios_a_correr = escenarios_a_correr or escenarios.ESCENARIOS
     repeticiones = repeticiones or CONFIG.evals_repeticiones
+    id_corrida = f"evals_{datetime.now():%Y%m%d-%H%M}"
     filas = []
     for esc in escenarios_a_correr:
         for modo in modos:
@@ -60,12 +63,19 @@ def correr(modos=("workflow", "hibrido"), escenarios_a_correr=None, repeticiones
                 escenarios.cargar(esc)  # datos limpios en cada corrida (incluye ajustes)
                 with conectar_admin() as adm:
                     esp = esperados(adm, esc)
+                pasos_traza = []
+                with conectar_agente() as conn:
+                    difs = deterministico.diferencias(conn, 1)
+                    workflow = deterministico.informe_workflow(conn, 1)
                 if modo == "workflow":
-                    with conectar_agente() as conn:
-                        informe = deterministico.informe_workflow(conn, 1)
+                    informe = workflow
                 else:
-                    informe = agente.investigar(1, llm, verbose=verbose)
+                    informe = agente.investigar(1, llm, verbose=verbose, traza=pasos_traza)
                 p = puntuar(informe, esp)
+                if modo == "hibrido":
+                    trazas.guardar(trazas.armar(
+                        esc, escenarios.DESCRIPCIONES[esc], f"{llm.nombre}/{llm.modelo}", difs,
+                        pasos_traza, informe, workflow, esp, p, origen="evals"), subcarpeta=id_corrida)
                 corridas.append({**p, "pasos": informe.pasos, "costo": informe.costo_usd,
                                  "latencia": informe.latencia_s})
                 if verbose:
@@ -103,6 +113,13 @@ def tabla_markdown(filas: list[dict], titulo: str = "") -> str:
 
 
 def guardar(filas: list[dict], titulo: str = "") -> str:
-    ruta = RAIZ / "evals" / "resultados.md"
-    ruta.write_text(tabla_markdown(filas, titulo), encoding="utf-8")
-    return str(ruta)
+    """Guarda la tabla en Markdown (para el README) y en JSON (para el visor).
+    Cada modelo tiene su archivo, así se pueden comparar."""
+    carpeta = RAIZ / "evals"
+    nombre = "resultados" if titulo in ("", "solo workflow") else \
+        "resultados_" + titulo.replace("/", "_").replace(":", "-")
+    (carpeta / f"{nombre}.md").write_text(tabla_markdown(filas, titulo), encoding="utf-8")
+    (carpeta / f"{nombre}.json").write_text(json.dumps(
+        {"titulo": titulo, "fecha": datetime.now().isoformat(timespec="seconds"), "filas": filas},
+        ensure_ascii=False, indent=1), encoding="utf-8")
+    return str(carpeta / f"{nombre}.md")

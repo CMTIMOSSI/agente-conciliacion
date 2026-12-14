@@ -12,6 +12,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from . import deterministico
+from .config import CONFIG
 from .manual import buscar_manual
 
 MAX_FILAS = 40
@@ -256,13 +257,56 @@ IMPLEMENTACIONES = {
 }
 
 
+ESQUEMAS = {d["name"]: d["input_schema"].get("properties", {}) for d in DEFINICIONES}
+
+
+def normalizar_argumentos(nombre: str, argumentos) -> tuple[dict, list[str]]:
+    """Los modelos chicos mandan '1' en lugar de 1, '35,000' en lugar de 35000, nulls,
+    o parámetros que no existen. Se corrige lo inofensivo y se avisa lo descartado."""
+    if not isinstance(argumentos, dict):
+        return {}, [f"argumentos no eran un objeto: {argumentos!r}"]
+    props = ESQUEMAS.get(nombre, {})
+    limpios, avisos = {}, []
+    for clave, valor in argumentos.items():
+        if clave not in props:
+            avisos.append(f"parámetro '{clave}' no existe y se ignoró")
+            continue
+        if valor is None or valor == "":
+            continue
+        tipo = props[clave].get("type")
+        try:
+            if tipo == "integer" and not isinstance(valor, int):
+                valor = int(float(str(valor).replace(",", "")))
+            elif tipo == "number" and not isinstance(valor, (int, float)):
+                valor = float(str(valor).replace(",", ""))
+            elif tipo == "string" and not isinstance(valor, str):
+                valor = str(valor)
+        except ValueError:
+            avisos.append(f"'{clave}' debía ser {tipo} y vino {valor!r}")
+            continue
+        limpios[clave] = valor
+    return limpios, avisos
+
+
+def _recortar(texto: str) -> str:
+    """Protege el contexto: un resultado enorme se paga en todas las vueltas siguientes."""
+    maximo = CONFIG.max_chars_resultado
+    if len(texto) <= maximo:
+        return texto
+    return texto[:maximo] + f'... [recortado: {len(texto) - maximo} caracteres más. Filtrá mejor.]'
+
+
 def ejecutar(ctx: Contexto, nombre: str, argumentos: dict) -> tuple[str, bool]:
     """Ejecuta una herramienta. Devuelve (resultado JSON, es_error)."""
     funcion = IMPLEMENTACIONES.get(nombre)
     if funcion is None:
-        return _json({"error": f"Herramienta desconocida: {nombre}"}), True
+        return _json({"error": f"Herramienta desconocida: {nombre}. Disponibles: {sorted(IMPLEMENTACIONES)}"}), True
+    argumentos, avisos = normalizar_argumentos(nombre, argumentos)
     try:
-        return _json(funcion(ctx, **(argumentos or {}))), False
+        resultado = funcion(ctx, **argumentos)
+        if avisos:
+            resultado = {"avisos": avisos, **resultado}
+        return _recortar(_json(resultado)), False
     except TypeError as e:
         return _json({"error": f"Parámetros inválidos para {nombre}: {e}"}), True
     except Exception as e:  # el error vuelve al modelo para que corrija
