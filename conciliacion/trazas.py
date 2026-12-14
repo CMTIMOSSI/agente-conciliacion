@@ -43,7 +43,7 @@ def leer_todas() -> list[dict]:
     for ruta in sorted(CARPETA.rglob("*.json")):
         try:
             t = json.loads(ruta.read_text(encoding="utf-8"))
-            t["_archivo"] = str(ruta.relative_to(RAIZ))
+            t["_archivo"] = ruta.name
             trazas.append(t)
         except (json.JSONDecodeError, OSError):
             continue
