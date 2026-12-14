@@ -50,6 +50,9 @@ def verificar() -> bool:
                 todo_ok = False
                 _mal(f"Falta el modelo {nombre} (hay: {', '.join(modelos) or 'ninguno'})",
                      f"ollama pull {CONFIG.ollama_modelo}")
+        except ModuleNotFoundError as e:
+            todo_ok = False
+            _mal(f"Falta una librería: {e}", "pip install -r requirements.txt (con el .venv activado)")
         except Exception as e:
             todo_ok = False
             _mal(f"Ollama no responde: {e}", "Abrí Ollama (o 'ollama serve') y revisá OLLAMA_URL en .env")

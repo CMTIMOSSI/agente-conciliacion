@@ -201,5 +201,24 @@ def _demo(escenario: str, proveedor: str | None, modelo: str | None) -> None:
     print(f"\nTraza: {ruta}\nVisor: {generar()}")
 
 
+def _ejecutar() -> int:
+    """Errores esperables con un mensaje claro, sin traceback."""
+    try:
+        return main()
+    except KeyboardInterrupt:
+        print("\nInterrumpido.")
+        return 130
+    except Exception as e:
+        import psycopg
+        if isinstance(e, psycopg.OperationalError):
+            print(f"No se pudo conectar a Postgres: {e}\n→ ¿Docker Desktop abierto y el contenedor levantado "
+                  "(docker compose up -d en rag-local)? ¿DB_HOST, DB_PORT y DB_PASSWORD bien en .env?")
+            return 2
+        if isinstance(e, ModuleNotFoundError):
+            print(f"Falta una librería: {e}\n→ Activá el entorno (.venv) y corré: pip install -r requirements.txt")
+            return 2
+        raise
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(_ejecutar())
