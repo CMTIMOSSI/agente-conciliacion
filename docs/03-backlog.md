@@ -1,7 +1,7 @@
 # 03 · Backlog
 
 > Etapa SDLC: **planificación**. Historias por etapa, cada una con su criterio de aceptación y cómo se verifica.
-> Estado: ✅ hecho y probado · 🟡 hecho, falta probar con el modelo real · ⬜ pendiente.
+> Estado: ✅ hecho y probado · 🟡 hecho, falta correr con el modelo real · ⬜ pendiente.
 
 ## Etapa 0 · Base
 | # | Historia | Criterio de aceptación | Estado |
@@ -11,44 +11,53 @@
 ## Etapa 1 · Datos y conciliación determinística
 | # | Historia | Criterio de aceptación | Verificación | Estado |
 |---|---|---|---|---|
-| 1.1 | Como analista, quiero el modelo de datos del core y del mayor | Esquema `conciliacion` con 10 tablas; se crea con un comando | `python -m conciliacion esquema` | ✅ |
-| 1.2 | Como desarrolladora, quiero que el agente no pueda escribir en el mayor aunque el código falle | Rol `agente_conciliacion`: solo lectura, salvo `ajustes_propuestos`; sin acceso a `escenarios_esperados` | `tests/test_guardrails.py` | ✅ |
-| 1.3 | Como desarrolladora, quiero generar los 11 escenarios de forma reproducible | Misma semilla → mismos datos; cada escenario genera exactamente la diferencia esperada | `tests/test_escenarios.py` | ✅ |
-| 1.4 | Como analista, quiero la diferencia por cuenta (mayor − core) | Sin causas inyectadas (E9), la diferencia es cero en todas las cuentas | `tests/test_escenarios.py` | ✅ |
-| 1.5 | Como analista, quiero los chequeos conocidos C1–C4 | Cada chequeo encuentra su causa con el monto correcto, y no da falsos positivos en E8 | `tests/test_deterministico.py` | ✅ |
-| 1.6 | Como analista, quiero un informe en modo "solo workflow" | Mismo formato que el del agente; lo no explicado va a residuo | `python -m conciliacion conciliar` | ✅ |
+| 1.1 | Como analista, quiero el modelo de datos del core y del mayor | Esquema `conciliacion`; se crea con un comando | `python -m conciliacion esquema` | ✅ |
+| 1.2 | Como responsable, quiero que el agente no pueda escribir en el mayor aunque el código falle | Rol de solo lectura, salvo borradores; sin acceso a las respuestas de las evals | `tests/test_guardrails.py` | ✅ |
+| 1.3 | Como desarrolladora, quiero generar los 11 escenarios de forma reproducible | Misma semilla → mismos datos; cada escenario da exactamente la diferencia esperada | `tests/test_escenarios.py` | ✅ |
+| 1.4 | Como analista, quiero la diferencia por cuenta (mayor − core) | E9 da cero en todas las cuentas | `tests/test_escenarios.py` | ✅ |
+| 1.5 | Como analista, quiero los chequeos conocidos C1–C4 | Cada uno encuentra su causa con el monto correcto; ninguno da falso positivo en E8 | `tests/test_deterministico.py` | ✅ |
+| 1.6 | Como analista, quiero un informe en modo solo workflow | Mismo formato que el del agente; lo no explicado va a residuo | `python -m conciliacion conciliar` | ✅ |
 
 ## Etapa 2 · Agente con tool use
 | # | Historia | Criterio de aceptación | Verificación | Estado |
 |---|---|---|---|---|
-| 2.1 | Herramientas de solo lectura con parámetros (sin SQL libre) | 6 herramientas; cada una devuelve JSON; errores devueltos al modelo, no excepciones | `tests/test_herramientas.py` | ✅ |
-| 2.2 | Búsqueda en el manual (RAG) | Backend local (palabras clave) y backend pgvector (el del proyecto RAG), elegibles por configuración | `tests/test_herramientas.py` (local) | ✅ / 🟡 pgvector |
-| 2.3 | Loop agéntico escrito a mano | LLM → herramientas → LLM hasta entregar el informe o llegar al límite | `tests/test_agente.py` con LLM falso | ✅ |
-| 2.4 | Modelo intercambiable | Claude (API) y Ollama con la misma interfaz | Corrida real | 🟡 |
-| 2.5 | Salida validada | Pydantic + reglas de negocio: cuadre, evidencia, cuentas correctas; si falla, el modelo corrige | `tests/test_agente.py` | ✅ |
+| 2.1 | Herramientas de solo lectura con parámetros (sin SQL libre) | JSON con totales; errores devueltos al modelo como texto | `tests/test_herramientas.py` | ✅ |
+| 2.2 | Búsqueda en el manual (RAG) | Backend local y pgvector, elegibles por configuración | `tests/test_herramientas.py` (local) | ✅ / 🟡 pgvector |
+| 2.3 | Loop agéntico escrito a mano | LLM → herramientas → LLM hasta entregar o agotar el presupuesto | `tests/test_agente.py` | ✅ |
+| 2.4 | Modelo intercambiable | Ollama (por defecto) y Claude con la misma interfaz | `tests/test_llm.py` + corrida real | ✅ / 🟡 |
+| 2.5 | Salida validada | Esquema, cuadre, evidencia y diferencia real; si falla, el modelo corrige | `tests/test_agente.py` | ✅ |
 | 2.6 | Sin diferencia, sin agente | E9 no llama al LLM | `tests/test_agente.py` | ✅ |
+| 2.7 | Robustez con modelos locales | Corrige tipos, ignora parámetros inventados, rescata llamadas escritas en texto, contexto amplio | `tests/test_herramientas.py`, `tests/test_llm.py` | ✅ |
 
 ## Etapa 3 · Evals
 | # | Historia | Criterio de aceptación | Verificación | Estado |
 |---|---|---|---|---|
-| 3.1 | Correr los 11 escenarios en modo workflow y en modo híbrido | Tabla comparativa en `evals/resultados.md` | `python -m conciliacion evals` | ✅ workflow / 🟡 híbrido |
-| 3.2 | 3 corridas por escenario del agente | Aciertos sobre 3, pasos, costo y latencia promedio | idem | 🟡 |
-| 3.3 | Sin falsos culpables | E8, E9, E10 sin causas inexistentes | idem | 🟡 |
+| 3.1 | Correr los 11 escenarios en modo workflow y en modo híbrido | Tabla comparativa por modelo en `evals/` | `python -m conciliacion evals` | ✅ workflow / 🟡 híbrido |
+| 3.2 | 3 corridas por escenario del agente | Aciertos sobre 3, pasos, costo y latencia | idem | 🟡 |
+| 3.3 | Sin falsos culpables | E8, E9 y E10 sin causas inexistentes | idem | 🟡 |
+| 3.4 | Correr solo durante horas | Una corrida rota no corta las demás; guarda el avance; muestra el tiempo restante | `tests/test_analisis.py` | ✅ |
+| 3.5 | Análisis de errores automático | Cada falla clasificada en el primer punto donde se rompe | `python -m conciliacion analizar` | ✅ / 🟡 con datos reales |
+| 3.6 | Chequeo previo | Base, Ollama, modelo, tool use y manual responden | `python -m conciliacion verificar` | 🟡 |
 
-## Etapa 4 · Guardrails y aprobación humana
+## Etapa 4 · Guardrails, aprobación humana y trazabilidad
 | # | Historia | Criterio de aceptación | Verificación | Estado |
 |---|---|---|---|---|
-| 4.1 | Ajustes como borrador | `proponer_ajuste` solo inserta en `ajustes_propuestos` con estado borrador | `tests/test_guardrails.py` | ✅ |
-| 4.2 | Límite de pasos | Al llegar al límite, el agente solo puede entregar el informe; lo no explicado va a residuo | `tests/test_agente.py` | ✅ |
-| 4.3 | Aprobación humana | Comando para aprobar o rechazar cada borrador; nunca contabiliza | `python -m conciliacion ajustes` | ✅ |
+| 4.1 | Ajustes como borrador | Solo se insertan en `ajustes_propuestos`, con estado borrador | `tests/test_guardrails.py` | ✅ |
+| 4.2 | Límite de pasos | Al agotarse, el agente solo puede entregar el informe | `tests/test_agente.py` | ✅ |
+| 4.3 | Aprobación humana | Comando para aprobar o rechazar; nunca contabiliza | `python -m conciliacion ajustes` | ✅ |
+| 4.4 | Traza de cada investigación | Cada decisión, consulta y resultado queda registrado | `trazas/` | ✅ |
+| 4.5 | Visor para la demo | HTML autocontenido, publicable en GitHub Pages, usable en el celular | `tests/test_visor.py` | ✅ |
 
-## Etapa 5 · Opcional
+## Próximo (después de la corrida real)
 | # | Historia | Estado |
 |---|---|---|
-| 5.1 | Exponer las herramientas como servidor MCP | ⬜ |
-| 5.2 | Reescribir el loop con LangGraph y comparar | ⬜ |
-| 5.3 | Reemplazar el manual sintético por manuales reales más largos | ⬜ |
+| 5.1 | Correr las evals con `qwen2.5:7b`, analizar errores e iterar (documentar cada cambio y su efecto) | ⬜ |
+| 5.2 | Comparar con Claude Haiku (calidad, costo, latencia): decisión local vs nube con datos | ⬜ |
+| 5.3 | Completar el caso de estudio y el README con los resultados | ⬜ |
+| 5.4 | Reemplazar el manual sintético por manuales reales más largos | ⬜ |
+| 5.5 | Exponer las herramientas como servidor MCP | ⬜ |
+| 5.6 | Reescribir el loop con LangGraph y comparar | ⬜ |
 
 ## Deuda conocida
-- El backend local del manual busca por palabras clave, no por significado. Sirve para probar; el de verdad es pgvector.
-- El costo en USD usa precios cargados en la configuración: verificarlos antes de publicar resultados.
+- El backend local del manual busca por palabras clave, no por significado.
+- Los precios para el costo en USD están en la configuración: verificarlos antes de publicar resultados.

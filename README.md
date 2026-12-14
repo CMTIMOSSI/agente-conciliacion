@@ -1,125 +1,116 @@
 # Agente de conciliación: core vs contabilidad
 
-Agente que investiga **por qué no cierra** la conciliación entre la cartera de préstamos del core bancario y el mayor contable: encuentra las causas, cuantifica cada una con evidencia, informa lo que no puede explicar y propone asientos de ajuste **como borrador** para aprobación humana. Nunca contabiliza.
+Un agente de IA que investiga **por qué no cierra** la cartera de préstamos del core contra el mayor contable. Encuentra las causas, cuantifica cada una con evidencia, informa lo que no puede explicar y propone ajustes **como borrador** para que los apruebe una persona. Nunca contabiliza.
 
-Diseño **híbrido**: lo que tiene regla fija se resuelve en SQL; el LLM solo investiga donde el camino depende de lo que encuentra. Y se mide con evals contra la línea base sin agente.
+La pregunta de diseño no fue "cómo meto IA" sino **dónde aporta y dónde alcanza con SQL**, y se responde con evals contra una línea base sin agente.
 
 > Datos 100% sintéticos y reproducibles. El manual contable es de redacción propia.
 
-## Problema
+**Demo:** [visor de investigaciones](https://cmtimossi.github.io/agente-conciliacion/demo/) (también en `docs/demo/index.html`) · **Caso de estudio:** [una página](docs/06-caso-de-estudio.md)
 
-Al cierre, el saldo de cartera del core no coincide con el mayor. Un analista investiga a mano cruzando tablas, historiales y el manual de imputación. Muchas veces hay **varias causas combinadas**, y encontrar una no cierra la diferencia.
+## Cómo funciona
 
-Detalle en [docs/01-definicion.md](docs/01-definicion.md).
-
-## Arquitectura
-
-```
-           ┌───────────────────────────────────────────────┐
- Cierre →  │ 1. DETERMINÍSTICA (SQL)                        │
-           │    diferencia por cuenta + chequeos C1–C4      │──► sin diferencia: fin (costo 0)
-           └───────────────┬───────────────────────────────┘
-                           ▼
-           ┌───────────────────────────────────────────────┐
-           │ 2. AGENTE (LLM + tool use, loop a mano)        │
-           │    6 herramientas de solo lectura + manual RAG │
-           │    salida validada (Pydantic + cuadre)         │
-           └───────────────┬───────────────────────────────┘
-                           ▼
-           ┌───────────────────────────────────────────────┐
-           │ 3. PERSONA: aprueba o rechaza cada ajuste      │
-           └───────────────────────────────────────────────┘
+```mermaid
+flowchart LR
+    A[Cierre] --> B["1. SQL<br/>diferencia por cuenta<br/>+ chequeos C1–C4"]
+    B -- sin diferencia --> Z[Fin, costo 0]
+    B -- queda algo sin explicar --> C["2. Agente<br/>LLM + 6 herramientas<br/>de solo lectura + manual"]
+    C --> D{"Validación<br/>en código"}
+    D -- no cuadra o falta evidencia --> C
+    D -- ok --> E["Informe<br/>causas + evidencia + residuo"]
+    C -. borradores .-> F["3. Persona<br/>aprueba o rechaza ajustes"]
 ```
 
-Cómo funciona el loop, pieza por pieza: [docs/04-como-funciona-el-agente.md](docs/04-como-funciona-el-agente.md).
-
-## Decisiones de diseño
-
-| Decisión | Por qué |
-|---|---|
-| SQL primero, agente después | Lo que tiene regla fija es más barato, exacto y auditable en SQL. El agente no reemplaza chequeos: investiga lo que ellos no cubren. |
-| Sin diferencia, no se llama al LLM | Lo decide el código: costo cero en el caso más común. |
-| Herramientas con parámetros, sin SQL libre | El modelo elige filtros, no escribe consultas. Más seguro y auditable. |
-| Solo lectura garantizada por Postgres | El rol del agente no puede escribir en el mayor ni leer las respuestas de las evals. No depende del prompt. |
-| Totales calculados en las herramientas | Los LLM suman mal: la aritmética la hace SQL. |
-| Validación en código del informe | Cuadre por cuenta, evidencia obligatoria y diferencia real. Si falla, el modelo corrige. |
-| Residuo no explicado como salida válida | Mejor "no sé" que una causa inventada. Se mide con E8–E10. |
-| Loop escrito a mano, sin framework | Para entender lo que un framework hace por debajo. LangGraph queda como comparación. |
-| Modelo intercambiable (Claude u Ollama) | La decisión local vs nube queda como configuración y se mide con las evals. |
-
-## Escenarios y evaluación
-
-11 escenarios con respuesta conocida, generados con semilla fija:
-
-| # | Escenario | ¿Lo resuelve el workflow solo? |
+| Capa | Qué hace | Por qué ahí |
 |---|---|---|
-| E1–E4 | Una causa conocida cada uno | Sí |
-| E5 | Parametría contable incorrecta (requiere el manual) | **No** |
-| E6 | Duplicado + cambio de estado | Sí |
-| E7 | No contabilizada + parametría incorrecta | **No** |
-| E8 | Duplicado legítimo (trampa) + no contabilizada | Sí |
-| E9 | Sin diferencia | Sí |
-| E10 | Residuo inexplicable | Sí (lo deja como residuo) |
-| E11 | **Causa no prevista:** reversa contabilizada en otro período | **No** |
+| SQL | Diferencias y causas con regla fija (C1–C4) | Exacto, gratis, auditable |
+| Agente | Investiga lo que SQL no explica: causas combinadas, parametría contra el manual, causas no previstas | El camino depende de lo que encuentra |
+| Persona | Aprueba los ajustes | La responsabilidad contable no se delega |
 
-**Línea base medida (solo workflow): 8 de 11.** El agente se justifica solo si resuelve E5, E7 o E11 sin romper los demás. Los resultados del modo híbrido se publican en [evals/resultados.md](evals/resultados.md).
+El loop del agente está escrito a mano, sin framework, para que se entienda: [cómo funciona, pieza por pieza](docs/04-como-funciona-el-agente.md).
 
-Criterio de acierto, estricto: cada causa con el tipo, la cuenta y el monto correctos, sin causas de más, y con el residuo esperado. El agente corre 3 veces por escenario y se reporta aciertos sobre 3.
+## Por qué confiar en el resultado
 
-**Límite declarado:** 11 escenarios sirven para encontrar patrones de falla, no para afirmar un porcentaje de precisión.
+| Riesgo | Control | ¿Depende del modelo? |
+|---|---|---|
+| Escribe en la contabilidad | Rol de Postgres de solo lectura | No |
+| SQL arbitrario | No hay herramienta de SQL libre, solo filtros | No |
+| Informe que no cuadra o sin evidencia | Validación en código; si falla, el modelo corrige | No |
+| Investiga sin fin | Presupuesto de pasos | No |
+| Inventa causas | Residuo como respuesta válida + casos trampa en las evals | Se mide |
 
-## Cómo correrlo (Windows, PowerShell)
+## Evaluación
 
-Requisitos: Python 3.10+, el Postgres del proyecto RAG levantado con Docker. Para el modo híbrido, una API key de Claude u Ollama con un modelo con tool use (`qwen2.5:7b` o mayor).
+11 escenarios con respuesta conocida, incluidos casos trampa y una **causa que ningún chequeo prevé** (E11). Cada escenario del agente corre 3 veces. El acierto es estricto: tipo, cuenta y monto correctos, sin causas de más y con el residuo esperado.
+
+| | Solo SQL | Con agente (`qwen2.5:7b` local) |
+|---|---|---|
+| Escenarios resueltos | **8/11** | *pendiente de la corrida real* |
+| Falla en | E5 parametría · E7 combinada · E11 no prevista | |
+
+Resultados completos: [evals/](evals/). Límite declarado: 11 escenarios sirven para encontrar patrones de falla, no para afirmar un porcentaje de precisión.
+
+## Cómo correrlo
+
+Requisitos: Python 3.10+, el Postgres del proyecto RAG levantado con Docker (o cualquier Postgres 14+), y [Ollama](https://ollama.com) con `qwen2.5:7b` (o una API key de Claude).
 
 ```powershell
+git clone https://github.com/CMTIMOSSI/agente-conciliacion
+cd agente-conciliacion
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-copy .env.example .env      # y completar
+copy .env.example .env          # completar DB_PASSWORD y AGENTE_DB_PASSWORD
+ollama pull qwen2.5:7b
 
-python -m conciliacion esquema          # crea el esquema y el rol del agente
-python -m conciliacion datos            # genera y verifica los 11 escenarios
-python -m pytest -q                     # 51 tests
-
-python -m conciliacion cargar E7
-python -m conciliacion conciliar        # informe solo workflow
-python -m conciliacion investigar -v    # informe del agente, mostrando cada paso
-python -m conciliacion ajustes          # borradores; --aprobar AJ-1-001
-
-python -m conciliacion evals --escenarios E5 E7 E11 --repeticiones 1   # prueba barata
-python -m conciliacion evals                                            # completas
+python -m conciliacion esquema      # crea el esquema y el rol del agente
+python -m conciliacion datos        # genera y verifica los 11 escenarios
+python -m pytest -q                 # 58 tests, sin modelo
+python -m conciliacion verificar    # base, Ollama, modelo y manual: todo responde
 ```
 
-Para usar el manual por pgvector: subir `docs/manual/Manual_imputacion_prestamos.pdf` a la carpeta de Drive del proyecto RAG, correr la ingesta de n8n y poner `MANUAL_BACKEND=pgvector`.
+| Para | Comando |
+|---|---|
+| Ver una investigación narrada paso a paso | `python -m conciliacion demo E11` |
+| Informe solo SQL de un escenario | `python -m conciliacion cargar E7` y `python -m conciliacion conciliar` |
+| Evals completas (deja trazas, resultados y análisis) | `python -m conciliacion evals` |
+| Prueba rápida de evals | `python -m conciliacion evals --escenarios E5 E7 E11 --repeticiones 1` |
+| Análisis de errores de la última corrida | `python -m conciliacion analizar` |
+| Regenerar el visor | `python -m conciliacion visor` |
+| Revisar y aprobar ajustes | `python -m conciliacion ajustes --aprobar AJ-1-001` |
+
+Para que el agente busque en el manual por significado (pgvector): subir `docs/manual/Manual_imputacion_prestamos.pdf` a la carpeta de Drive del proyecto RAG, correr la ingesta de n8n y poner `MANUAL_BACKEND=pgvector`.
+
+### Publicar el visor
+GitHub → Settings → Pages → *Deploy from a branch* → `main` y carpeta `/docs`. Queda en `https://cmtimossi.github.io/agente-conciliacion/demo/`.
+
+## Documentación
+
+| | |
+|---|---|
+| [01 Definición](docs/01-definicion.md) | Problema, usuarios, caso de uso, qué hace y qué no hace el agente |
+| [02 Spec](docs/02-spec.md) | El contrato: alcance, datos, causas, herramientas, evals, criterios de aceptación |
+| [03 Backlog](docs/03-backlog.md) | Historias por etapa, con criterio de aceptación y estado |
+| [04 Cómo funciona](docs/04-como-funciona-el-agente.md) | El loop y los guardrails, con orden de lectura del código |
+| [05 Decisiones](docs/05-decisiones.md) | Qué se eligió, por qué, alternativas válidas y costo |
+| [06 Caso de estudio](docs/06-caso-de-estudio.md) | Una página para entrevistas |
+| [07 Guion de demo](docs/07-guion-demo.md) | Demo de 5 minutos y preguntas frecuentes |
 
 ## Estructura
 
 ```
-conciliacion/
-  escenarios.py       generador reproducible de los 11 escenarios
-  deterministico.py   diferencias + chequeos C1–C4 + modo solo workflow
-  herramientas.py     herramientas del agente (solo lectura)
-  manual.py           búsqueda en el manual: local o pgvector
-  prompts.py          instrucciones del agente
-  agente.py           el loop
-  llm.py              Claude / Ollama con una misma interfaz
-  evals.py            evaluación workflow vs híbrido
-sql/                  esquema y rol de solo lectura
-docs/                 definición, spec, backlog, guía del agente, manual
-tests/                51 tests (mecánica y guardrails, con LLM falso)
+conciliacion/   escenarios · deterministico (SQL) · herramientas · manual (RAG) · prompts
+                agente (el loop) · llm (Ollama / Claude) · evals · analisis · trazas · visor
+sql/            esquema y rol de solo lectura
+tests/          58 tests: datos, chequeos, herramientas, loop, guardrails, evals, visor
+docs/           documentación, manual (md y PDF) y demo (visor)
+evals/          resultados por modelo y análisis de errores
+trazas/         registro de cada investigación
 ```
 
-## Limitaciones conocidas
+## Limitaciones
 
-- Datos sintéticos: un solo producto, una moneda, sin intereses.
-- El backend local del manual busca por palabras clave, no por significado.
-- Los tests prueban la mecánica con un LLM falso; la calidad del razonamiento solo la miden las evals con el modelo real.
-- El chequeo C3 verifica que el asiento exista, no que su fecha contable sea la correcta. Es deliberado: deja el hueco que prueba E11.
-
-## Próximos pasos
-
-- Correr las evals con Claude (Haiku y Sonnet) y con Ollama, y comparar calidad, costo y latencia.
-- Reemplazar el manual sintético por manuales reales más largos.
-- Exponer las herramientas como servidor MCP.
-- Reescribir el loop con LangGraph y comparar.
+- Datos sintéticos: un producto, una moneda, sin intereses. El mundo real es más sucio.
+- El manual sintético tiene 10 páginas: el RAG demuestra la técnica, pero su valor real aparece con manuales largos.
+- Los tests prueban la mecánica con un modelo simulado. La calidad del razonamiento solo la miden las evals con el modelo real.
+- El chequeo C3 verifica que el asiento exista, no su fecha contable. Es deliberado: es el hueco que prueba E11.
