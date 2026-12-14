@@ -6,6 +6,24 @@
 
 Un agente es **un loop**: el modelo mira lo que tiene, decide qué herramienta usar, el código la ejecuta y le devuelve el resultado, hasta que el modelo decide que terminó. Todo lo demás son **controles alrededor del loop**.
 
+## Conceptos de IA agéntica y dónde están en el código
+
+| Concepto | Qué es, en una línea | Dónde verlo |
+|---|---|---|
+| Tool use | El modelo no ejecuta nada: pide una herramienta y el código la ejecuta | `herramientas.py` (`DEFINICIONES` y `ejecutar`) |
+| Loop agéntico | Pedir → ejecutar → devolver resultado, hasta que el modelo entrega | `agente.py`, función `investigar` |
+| Workflow vs agente | Si el camino es fijo, alcanza con un workflow; si depende de lo que encuentra, agente | `deterministico.py` vs `agente.py` |
+| Salida estructurada | El informe se entrega como una herramienta con esquema y se valida | `entregar_informe` + `modelos.py` |
+| Guardrails | Controles que no dependen de que el modelo obedezca | `sql/02_rol_agente.sql`, validación y límites en `agente.py` |
+| Human in the loop | La persona aprueba lo que tiene consecuencias | `proponer_ajuste` + comando `ajustes` |
+| RAG | Buscar en documentos y darle al modelo solo lo relevante, con la fuente | `manual.py`, herramienta `buscar_manual` |
+| Ventana de contexto | Lo que el modelo puede "ver" por llamada; si se llena, se pierde información | `compactar` en `agente.py` |
+| Evals | Casos con respuesta conocida para medir si funciona, no para suponerlo | `evals.py`, `escenarios.py` |
+| Línea base | Lo que se logra sin IA, para saber si la IA aporta | modo `workflow` en las evals |
+| Análisis de errores | Clasificar cada falla en el primer punto donde se rompe, antes de cambiar nada | `analisis.py` |
+| Observabilidad | Registrar qué hizo el agente y por qué, para auditar y depurar | `trazas.py`, `visor.py` |
+| Local vs nube | Mismo agente con otro modelo: privacidad y costo contra calidad | `llm.py`, variable `LLM_PROVEEDOR` |
+
 ## Orden de lectura sugerido
 
 | # | Archivo | Qué mirar | Analogía en PL/SQL |
@@ -113,7 +131,7 @@ La columna de la derecha es la idea central: **todo lo que se puede garantizar e
 
 ## Por qué no LangGraph (todavía)
 
-El loop tiene unas 100 líneas. Escribirlo a mano obliga a entender qué hace un framework por debajo: historial, ejecución de herramientas, límites y salida estructurada. LangGraph agrega valor con estado persistente (retomar mañana), pausas para un humano en medio del loop y varios agentes coordinados. Este proyecto todavía no lo necesita. Queda como etapa opcional 5.2, para comparar.
+El loop tiene unas 100 líneas. Escribirlo a mano obliga a entender qué hace un framework por debajo: historial, ejecución de herramientas, límites y salida estructurada. LangGraph agrega valor con estado persistente (retomar mañana), pausas para un humano en medio del loop y varios agentes coordinados. Este proyecto todavía no lo necesita. Queda en el backlog (5.6), para comparar.
 
 ## Cómo se agrega una causa nueva
 
