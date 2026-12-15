@@ -73,3 +73,39 @@ def test_manual_local_cobro_vencido():
 def test_manual_local_reversa_fecha_contable():
     paginas = [r["pagina"] for r in buscar_local("reversa fecha contable período")]
     assert paginas[0] == 5
+
+
+def test_operacion_trae_sus_asientos_sin_filtro_de_fecha(conn_agente):
+    """Trazabilidad operación → asiento: la reversa de E11 trae su asiento con fecha de diciembre,
+    aunque la operación sea de noviembre. Solo datos, sin campos calculados."""
+    escenarios.cargar("E11")
+    salida, _ = herramientas.ejecutar(_ctx(conn_agente), "buscar_operaciones_core",
+                                      {"tipo_evento": "REVERSA_COBRO"})
+    op = json.loads(salida)["operaciones"][0]
+    assert len(op["asientos"]) == 1
+    asiento = op["asientos"][0]
+    assert asiento["fecha_contable"] == "2026-12-02" and asiento["origen"] in ("automatico", "reversa")
+    assert {l["cuenta"] for l in asiento["lineas"]} == {"1311", "1110"}
+    assert set(op) == {"referencia_operacion", "entidad", "entidad_id", "tipo_evento", "importe",
+                       "fecha_hora", "asientos"}
+
+
+def test_operacion_sin_asiento_trae_lista_vacia(conn_agente):
+    escenarios.cargar("E3")
+    sin = conn_agente.execute(
+        """SELECT referencia_operacion FROM operaciones_core o WHERE NOT EXISTS
+           (SELECT 1 FROM asientos_mayor a WHERE a.referencia_operacion = o.referencia_operacion)""").fetchone()
+    salida, _ = herramientas.ejecutar(_ctx(conn_agente), "buscar_operaciones_core",
+                                      {"referencia": sin["referencia_operacion"]})
+    assert json.loads(salida)["operaciones"][0]["asientos"] == []
+
+
+def test_con_asientos_el_recorte_conserva_los_totales(conn_agente):
+    """Sin filtros el resultado supera MAX_CHARS_RESULTADO: se recorta, pero los totales quedan enteros."""
+    escenarios.cargar("E11")
+    salida, _ = herramientas.ejecutar(_ctx(conn_agente), "buscar_operaciones_core", {})
+    assert "recortado" in salida
+    assert salida.startswith('{"totales_por_evento"') and '"total_operaciones"' in salida
+    filtrada, _ = herramientas.ejecutar(_ctx(conn_agente), "buscar_operaciones_core",
+                                        {"tipo_evento": "REVERSA_COBRO"})
+    assert "recortado" not in filtrada
