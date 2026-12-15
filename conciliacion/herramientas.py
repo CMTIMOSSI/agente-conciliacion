@@ -48,8 +48,8 @@ DEFINICIONES = [
         "description": ("Busca operaciones del core (desembolsos, pases a vencido, cobros, reversas). "
                         "Filtros opcionales. Devuelve hasta 40 operaciones y el total y la cantidad por "
                         "tipo de evento de TODO lo que coincide. Las fechas filtran por fecha y hora de la operación. "
-                        "Cada operación incluye sus asientos del mayor (misma referencia, sin filtro de fecha): "
-                        "nro_asiento, fecha_contable, origen y las líneas con cuenta, debe y haber."),
+                        "Cada operación incluye sus asientos del mayor (misma referencia, sin filtro de fecha), "
+                        "uno por línea: 'asiento N | fecha contable | origen | D cuenta importe | H cuenta importe'."),
         "input_schema": {"type": "object", "properties": {
             "entidad_id": {"type": "integer", "description": "Id de cuota (o de préstamo para desembolsos)"},
             "referencia": {"type": "string"},
@@ -185,24 +185,34 @@ def buscar_asientos(ctx: Contexto, cuenta=None, desde=None, hasta=None, referenc
             "mostradas": len(filas), "total_lineas": total_lineas}
 
 
+def _fmt(n) -> str:
+    n = float(n)
+    return f"{n:.0f}" if n == int(n) else f"{n:.2f}"
+
+
 def _agregar_asientos(ctx: Contexto, operaciones: list[dict]) -> None:
     """Trazabilidad operación → asiento: a cada operación se le agregan los asientos del mayor con
-    su misma referencia, sin filtro de fecha. Solo datos (sin interpretación). Las líneas se agrupan
-    por asiento para ocupar poco."""
+    su misma referencia, sin filtro de fecha. Solo datos, sin interpretación.
+    Formato compacto, una línea por asiento: "asiento 1063 | 2026-12-02 | automatico | D 1311 18000 | H 1110 18000".
+    Con objetos anidados, una búsqueda de un mes superaba el tope de tamaño y se recortaba (E12)."""
     refs = [o["referencia_operacion"] for o in operaciones if o["referencia_operacion"]]
     lineas = ctx.conn.execute(
         """SELECT referencia_operacion, nro_asiento, cuenta, debe, haber, fecha_contable, origen
            FROM asientos_mayor WHERE referencia_operacion = ANY(%s)
-           ORDER BY fecha_contable, nro_asiento, cuenta""", (refs,)).fetchall() if refs else []
+           ORDER BY fecha_contable, nro_asiento, debe DESC, cuenta""", (refs,)).fetchall() if refs else []
     por_ref: dict = {}
     for l in lineas:
         asientos = por_ref.setdefault(l["referencia_operacion"], {})
-        a = asientos.setdefault(l["nro_asiento"], {"nro_asiento": l["nro_asiento"],
-                                                   "fecha_contable": l["fecha_contable"],
-                                                   "origen": l["origen"], "lineas": []})
-        a["lineas"].append({"cuenta": l["cuenta"], "debe": l["debe"], "haber": l["haber"]})
+        partes = asientos.setdefault(l["nro_asiento"], [f"asiento {l['nro_asiento']}",
+                                                        l["fecha_contable"].isoformat(), l["origen"]])
+        if l["debe"]:
+            partes.append(f"D {l['cuenta']} {_fmt(l['debe'])}")
+        if l["haber"]:
+            partes.append(f"H {l['cuenta']} {_fmt(l['haber'])}")
     for o in operaciones:
-        o["asientos"] = list(por_ref.get(o["referencia_operacion"], {}).values())
+        o["asientos"] = [" | ".join(p) for p in por_ref.get(o["referencia_operacion"], {}).values()]
+        o["importe"] = _fmt(o["importe"])
+        o["fecha_hora"] = o["fecha_hora"].strftime("%Y-%m-%d %H:%M")
 
 
 def buscar_operaciones_core(ctx: Contexto, entidad_id=None, referencia=None, tipo_evento=None,

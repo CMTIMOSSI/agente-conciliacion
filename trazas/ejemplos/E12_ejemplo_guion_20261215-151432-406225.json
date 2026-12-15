@@ -1,0 +1,246 @@
+{
+ "version": 1,
+ "origen": "ejemplo",
+ "escenario": "E12",
+ "descripcion": "Causa no prevista: asiento por un importe distinto del de la operación",
+ "modelo": "ejemplo/guion",
+ "fecha": "2026-12-15T15:14:32",
+ "diferencias": [
+  {
+   "cuenta": "1311",
+   "nombre": "Préstamos personales - capital vigente",
+   "saldo_mayor": 1920500.0,
+   "saldo_core": 1918000.0,
+   "diferencia": 2500.0
+  }
+ ],
+ "pasos": [
+  {
+   "tipo": "modelo",
+   "texto": "Arranco por las diferencias y los chequeos automáticos.",
+   "forzado": false,
+   "pide": [
+    "obtener_diferencias"
+   ],
+   "tokens_entrada": 0,
+   "tokens_salida": 0,
+   "segundos": 0.0
+  },
+  {
+   "tipo": "herramienta",
+   "paso": 1,
+   "nombre": "obtener_diferencias",
+   "argumentos": {
+    "cierre_id": 1
+   },
+   "resultado": "{\"cierre\": {\"id\": 1, \"fecha\": \"2026-11-30\", \"hora_corte_mayor\": \"2026-11-30 23:30:00\", \"hora_foto_core\": \"2026-11-30 23:59:00\"}, \"diferencias\": [{\"cuenta\": \"1311\", \"nombre\": \"Préstamos personales - capital vigente\", \"saldo_mayor\": 1920500.0, \"saldo_core\": 1918000.0, \"diferencia\": 2500.0}, {\"cuenta\": \"1312\", \"nombre\": \"Préstamos personales - capital vencido\", \"saldo_mayor\": 150000.0, \"saldo_core\": 150000.0, \"diferencia\": 0.0}], \"hallazgos_chequeos\": [], \"convencion\": \"diferencia = saldo mayor - saldo core; saldo = debe - haber\"}",
+   "es_error": false,
+   "segundos": 0.0
+  },
+  {
+   "tipo": "modelo",
+   "texto": "La 1311 tiene +2.500 y ningún chequeo lo explica: el mayor tiene 2.500 más que el core. Miro las operaciones del mes con sus asientos.",
+   "forzado": false,
+   "pide": [
+    "buscar_operaciones_core"
+   ],
+   "tokens_entrada": 0,
+   "tokens_salida": 0,
+   "segundos": 0.0
+  },
+  {
+   "tipo": "herramienta",
+   "paso": 2,
+   "nombre": "buscar_operaciones_core",
+   "argumentos": {
+    "desde": "2026-11-01",
+    "hasta": "2026-11-30"
+   },
+   "resultado": "{\"totales_por_evento\": [{\"tipo_evento\": \"COBRO_VENCIDO\", \"cantidad\": 2, \"total\": 45000.0}, {\"tipo_evento\": \"COBRO_VIGENTE\", \"cantidad\": 11, \"total\": 217000.0}, {\"tipo_evento\": \"PASE_VENCIDO\", \"cantidad\": 5, \"total\": 65000.0}], \"total_operaciones\": 18, \"mostradas\": 18, \"operaciones\": [{\"referencia_operacion\": \"OP-5053\", \"entidad\": \"cuota\", \"entidad_id\": 3027, \"tipo_evento\": \"COBRO_VIGENTE\", \"importe\": \"15000\", \"fecha_hora\": \"2026-11-05 11:00\", \"asientos\": [\"asiento 1053 | 2026-11-05 | automatico | D 1110 15000 | H 1311 15000\"]}, {\"referencia_operacion\": \"OP-5054\", \"entidad\": \"cuota\", \"entidad_id\": 3064, \"tipo_evento\": \"COBRO_VIGENTE\", \"importe\": \"25000\", \"fecha_hora\": \"2026-11-06 11:00\", \"asientos\": [\"asiento 1054 | 2026-11-06 | automatico | D 1110 25000 | H 1311 25000\"]}, {\"referencia_operacion\": \"OP-5055\", \"entidad\": \"cuota\", \"entidad_id\": 3083, \"tipo_evento\": \"COBRO_VIGENTE\", \"importe\": \"20000\", \"fecha_hora\": \"2026-11-06 11:00\", \"asientos\": [\"asiento 1055 | 2026-11-06 | automatico | D 1110 20000 | H 1311 20000\"]}, {\"referencia_operacion\": \"OP-5056\", \"entidad\": \"cuota\", \"entidad_id\": 3002, \"tipo_evento\": \"PASE_VENCIDO\", \"importe\": \"15000\", \"fecha_hora\": \"2026-11-07 02:00\", \"asientos\": [\"asiento 1056 | 2026-11-07 | automatico | D 1312 15000 | H 1311 15000\"]}, {\"referencia_operacion\": \"OP-5057\", \"entidad\": \"cuota\", \"entidad_id\": 3007, \"tipo_evento\": \"COBRO_VENCIDO\", \"importe\": \"25000\", \"fecha_hora\": \"2026-11-09 15:00\", \"asientos\": [\"asiento 1057 | 2026-11-09 | automatico | D 1110 25000 | H 1312 25000\"]}, {\"referencia_operacion\": \"OP-5058\", \"entidad\": \"cuota\", \"entidad_id\": 3051, \"tipo_evento\": \"PASE_VENCIDO\", \"importe\": \"10000\", \"fecha_hora\": \"2026-11-12 02:00\", \"asientos\": [\"asiento 1058 | 2026-11-12 | automatico | D 1312 10000 | H 1311 10000\"]}, {\"referencia_operacion\": \"OP-5059\", \"entidad\": \"cuota\", \"entidad_id\": 3154, \"tipo_evento\": \"COBRO_VIGENTE\", \"importe\": \"25000\", \"fecha_hora\": \"2026-11-12 11:00\", \"asientos\": [\"asiento 1059 | 2026-11-12 | automatico | D 1110 22500 | H 1311 22500\"]}, {\"referencia_operacion\": \"OP-5060\", \"entidad\": \"cuota\", \"entidad_id\": 3134, \"tipo_evento\": \"COBRO_VENCIDO\", \"importe\": \"20000\", \"fecha_hora\": \"2026-11-12 15:00\", \"asientos\": [\"asiento 1060 | 2026-11-12 | automatico | D 1110 20000 | H 1312 20000\"]}, {\"referencia_operacion\": \"OP-5061\", \"entidad\": \"cuota\", \"entidad_id\": 3022, \"tipo_evento\": \"COBRO_VIGENTE\", \"importe\": \"10000\", \"fecha_hora\": \"2026-11-13 11:00\", \"asientos\": [\"asiento 1061 | 2026-11-13 | automatico | D 1110 10000 | H 1311 10000\"]}, {\"referencia_operacion\": \"OP-5062\", \"entidad\": \"cuota\", \"entidad_id\": 3091, \"tipo_evento\": \"COBRO_VIGENTE\", \"importe\": \"25000\", \"fecha_hora\": \"2026-11-13 11:00\", \"asientos\": [\"asiento 1062 | 2026-11-13 | automatico | D 1110 25000 | H 1311 25000\"]}, {\"referencia_operacion\": \"OP-5063\", \"entidad\": \"cuota\", \"entidad_id\": 3008, \"tipo_evento\": \"COBRO_VIGENTE\", \"importe\": \"25000\", \"fecha_hora\": \"2026-11-18 11:00\", \"asientos\": [\"asiento 1063 | 2026-11-18 | automatico | D 1110 25000 | H 1311 25000\"]}, {\"referencia_operacion\": \"OP-5064\", \"entidad\": \"cuota\", \"entidad_id\": 3107, \"tipo_evento\": \"COBRO_VIGENTE\", \"importe\": \"20000\", \"fecha_hora\": \"2026-11-21 11:00\", \"asientos\": [\"asiento 1064 | 2026-11-21 | automatico | D 1110 20000 | H 1311 20000\"]}, {\"referencia_operacion\": \"OP-5065\", \"entidad\": \"cuota\", \"entidad_id\": 3119, \"tipo_evento\": \"PASE_VENCIDO\", \"importe\": \"15000\", \"fecha_hora\": \"2026-11-22 02:00\", \"asientos\": [\"asiento 1065 | 2026-11-22 | automatico | D 1312 15000 | H 1311 15000\"]}, {\"referencia_operacion\": \"OP-5066\", \"entidad\": \"cuota\", \"entidad_id\": 3127, \"tipo_evento\": \"COBRO_VIGENTE\", \"importe\": \"20000\", \"fecha_hora\": \"2026-11-24 11:00\", \"asientos\": [\"asiento 1066 | 2026-11-24 | automatico | D 1110 20000 | H 1311 20000\"]}, {\"referencia_operacion\": \"OP-5067\", \"entidad\": \"cuota\", \"entidad_id\": 3141, \"tipo_evento\": \"COBRO_VIGENTE\", \"importe\": \"12000\", \"fecha_hora\": \"2026-11-24 11:00\", \"asientos\": [\"asiento 1067 | 2026-11-24 | automatico | D 1110 12000 | H 1311 12000\"]}, {\"referencia_operacion\": \"OP-5068\", \"entidad\": \"cuota\", \"entidad_id\": 3039, \"tipo_evento\": \"PASE_VENCIDO\", \"importe\": \"15000\", \"fecha_hora\": \"2026-11-27 02:00\", \"asientos\": [\"asiento 1068 | 2026-11-27 | automatico | D 1312 15000 | H 1311 15000\"]}, {\"referencia_operacion\": \"OP-5069\", \"entidad\": \"cuota\", \"entidad_id\": 3135, \"tipo_evento\": \"COBRO_VIGENTE\", \"importe\": \"20000\", \"fecha_hora\": \"2026-11-28 11:00\", \"asientos\": [\"asiento 1069 | 2026-11-28 | automatico | D 1110 20000 | H 1311 20000\"]}, {\"referencia_operacion\": \"OP-5070\", \"entidad\": \"cuota\", \"entidad_id\": 3073, \"tipo_evento\": \"PASE_VENCIDO\", \"importe\": \"10000\", \"fecha_hora\": \"2026-11-29 02:00\", \"asientos\": [\"asiento 1070 | 2026-11-29 | automatico | D 1312 10000 | H 1311 10000\"]}]}",
+   "es_error": false,
+   "segundos": 0.0
+  },
+  {
+   "tipo": "modelo",
+   "texto": "OP-5059 cobró 25.000 de la cuota 3154, pero su asiento 1059 acreditó 22.500 en la 1311: faltan 2.500 de haber. Verifico el asiento completo.",
+   "forzado": false,
+   "pide": [
+    "buscar_asientos"
+   ],
+   "tokens_entrada": 0,
+   "tokens_salida": 0,
+   "segundos": 0.0
+  },
+  {
+   "tipo": "herramienta",
+   "paso": 3,
+   "nombre": "buscar_asientos",
+   "argumentos": {
+    "referencia": "OP-5059"
+   },
+   "resultado": "{\"lineas\": [{\"nro_asiento\": 1059, \"referencia_operacion\": \"OP-5059\", \"cuenta\": \"1110\", \"debe\": 22500.0, \"haber\": 0.0, \"fecha_contable\": \"2026-11-12\", \"origen\": \"automatico\", \"usuario\": \"interfaz\"}, {\"nro_asiento\": 1059, \"referencia_operacion\": \"OP-5059\", \"cuenta\": \"1311\", \"debe\": 0.0, \"haber\": 22500.0, \"fecha_contable\": \"2026-11-12\", \"origen\": \"automatico\", \"usuario\": \"interfaz\"}], \"totales_por_cuenta\": [{\"cuenta\": \"1110\", \"lineas\": 1, \"debe\": 22500.0, \"haber\": 0.0, \"neto\": 22500.0}, {\"cuenta\": \"1311\", \"lineas\": 1, \"debe\": 0.0, \"haber\": 22500.0, \"neto\": -22500.0}], \"mostradas\": 2, \"total_lineas\": 2}",
+   "es_error": false,
+   "segundos": 0.0
+  },
+  {
+   "tipo": "modelo",
+   "texto": "Confirmado: un solo asiento, misma fecha, por 22.500. Consulto el manual sobre el importe del asiento.",
+   "forzado": false,
+   "pide": [
+    "buscar_manual"
+   ],
+   "tokens_entrada": 0,
+   "tokens_salida": 0,
+   "segundos": 0.0
+  },
+  {
+   "tipo": "herramienta",
+   "paso": 4,
+   "nombre": "buscar_manual",
+   "argumentos": {
+    "pregunta": "importe del asiento de un cobro de cuota"
+   },
+   "resultado": "{\"fragmentos\": [{\"archivo\": \"manual_imputacion_prestamos.md\", \"pagina\": 4, \"puntaje\": 12.51, \"texto\": \"## Página 4 — Imputación de eventos\\n\\nCada evento del core genera un asiento automático. La imputación correcta es:\\n\\n| Evento | Descripción | Debe | Haber |\\n|---|---|---|---|\\n| DESEMBOLSO | Acreditación del préstamo al cliente | 1311 | 1110 |\\n| PASE_VENCIDO | La cuota vigente pasa a vencida | 1312 | 1311 |\\n| COBRO_VIGENTE | Cobro de una cuota vigente | 1110 | 1311 |\\n| COBRO_VENCIDO | Cobro de una cuota vencida | 1110 | **1312** |\\n| REVERSA_COBRO | Anulación de un cobro (por ejemplo, rechazo del débito) | Cuenta del estado al que vuelve la cuota (1311 si vuelve a vigente, 1312 si vuelve a vencida) | 1110 |\\n\\nImportante: el cobro de una cuota vencida **siempre** se imputa al haber de la cuenta 1312, porque cancela capital vencido. Imputarlo a la cuenta 1311 deja la 1311 con saldo menor al inventario y la 1312 con saldo mayor, por el mismo importe.\\n\\nEl importe del asiento es el capital de la cuota afectada por el evento.\"}, {\"archivo\": \"manual_imputacion_prestamos.md\", \"pagina\": 3, \"puntaje\": 7.26, \"texto\": \"## Página 3 — Estados de una cuota\\n\\nUna cuota puede estar en tres estados:\\n\\n- **Vigente:** todavía no venció, o venció hace menos de un día y el proceso nocturno aún no la pasó a vencida.\\n- **Vencida:** pasó la fecha de vencimiento y no fue cobrada. El pase a vencido lo realiza el proceso nocturno de la madrugada siguiente al vencimiento.\\n- **Cancelada:** fue cobrada en su totalidad.\\n\\nTransiciones permitidas: vigente → vencida (pase a vencido), vigente → cancelada (cobro de cuota vigente), vencida → cancelada (cobro de cuota vencida) y cancelada → vigente o cancelada → vencida (reversa de un cobro). Cada transición queda registrada en el historial de estados del core con fecha y hora.\"}, {\"archivo\": \"manual_imputacion_prestamos.md\", \"pagina\": 6, \"puntaje\": 5.14, \"texto\": \"## Página 6 — Duplicados y reversas de asientos\\n\\nUn asiento automático duplicado es aquel que se genera dos veces para la **misma referencia de operación**. Debe reversarse con un asiento de origen \\\"reversa\\\" que anule el duplicado. Mientras no se reverse, el mayor muestra el efecto de la operación dos veces.\\n\\nNo son duplicados: dos asientos con el mismo importe y la misma fecha, pero con referencias de operación distintas. Es habitual que varias cuotas del mismo importe se cobren el mismo día (por ejemplo, préstamos de igual monto otorgados el mismo día). Antes de proponer la reversa de un supuesto duplicado, el analista debe verificar que la referencia de operación sea la misma.\\n\\nAjuste por duplicado: asiento inverso al duplicado, por el mismo importe y con la misma referencia, con origen \\\"reversa\\\".\"}]}",
+   "es_error": false,
+   "segundos": 0.0
+  },
+  {
+   "tipo": "modelo",
+   "texto": "El manual (p. 4) dice que el importe es el capital de la cuota. Propongo completar la diferencia.",
+   "forzado": false,
+   "pide": [
+    "proponer_ajuste"
+   ],
+   "tokens_entrada": 0,
+   "tokens_salida": 0,
+   "segundos": 0.0
+  },
+  {
+   "tipo": "herramienta",
+   "paso": 5,
+   "nombre": "proponer_ajuste",
+   "argumentos": {
+    "causa": "otra: asiento por importe menor al de la operación",
+    "cuenta_debe": "1110",
+    "cuenta_haber": "1311",
+    "importe": 2500,
+    "evidencia": "OP-5059 por 25.000; asiento 1059 por 22.500; manual p. 4"
+   },
+   "resultado": "{\"codigo\": \"AJ-1-001\", \"estado\": \"borrador\", \"nota\": \"Queda pendiente de aprobación humana. No se contabilizó nada.\"}",
+   "es_error": false,
+   "segundos": 0.0
+  },
+  {
+   "tipo": "modelo",
+   "texto": "Toda la diferencia queda explicada.",
+   "forzado": false,
+   "pide": [
+    "entregar_informe"
+   ],
+   "tokens_entrada": 0,
+   "tokens_salida": 0,
+   "segundos": 0.0
+  },
+  {
+   "tipo": "entrega",
+   "paso": 5,
+   "nombre": "entregar_informe",
+   "argumentos": {
+    "resumen": "La diferencia de +2.500 en 1311 se debe a que el cobro OP-5059 (25.000) se contabilizó por 22.500. Se propone un ajuste por los 2.500 faltantes.",
+    "cuentas": [
+     {
+      "cuenta": "1311",
+      "diferencia": 2500,
+      "residuo_no_explicado": 0,
+      "causas": [
+       {
+        "tipo": "otra",
+        "monto": 2500,
+        "evidencia": [
+         "OP-5059",
+         "asiento 1059",
+         "cuota 3154",
+         "manual p. 4"
+        ],
+        "descripcion": "El cobro OP-5059 de la cuota 3154 fue de 25.000 en el core, pero el asiento 1059 acreditó solo 22.500 en la 1311."
+       }
+      ]
+     }
+    ]
+   },
+   "resultado": "Informe aceptado.",
+   "es_error": false,
+   "segundos": 0.0
+  }
+ ],
+ "informe": {
+  "cierre_id": 1,
+  "modo": "hibrido",
+  "cuentas": [
+   {
+    "cuenta": "1311",
+    "diferencia": 2500.0,
+    "causas": [
+     {
+      "tipo": "otra",
+      "monto": 2500.0,
+      "evidencia": [
+       "OP-5059",
+       "asiento 1059",
+       "cuota 3154",
+       "manual p. 4"
+      ],
+      "descripcion": "El cobro OP-5059 de la cuota 3154 fue de 25.000 en el core, pero el asiento 1059 acreditó solo 22.500 en la 1311."
+     }
+    ],
+    "residuo_no_explicado": 0.0
+   }
+  ],
+  "resumen": "La diferencia de +2.500 en 1311 se debe a que el cobro OP-5059 (25.000) se contabilizó por 22.500. Se propone un ajuste por los 2.500 faltantes.",
+  "ajustes_propuestos": [
+   "AJ-1-001"
+  ],
+  "pasos": 5,
+  "tokens_entrada": 0,
+  "tokens_salida": 0,
+  "costo_usd": 0.0,
+  "latencia_s": 0.02,
+  "incompleto": false,
+  "corte": null
+ },
+ "workflow": {
+  "cierre_id": 1,
+  "modo": "workflow",
+  "cuentas": [
+   {
+    "cuenta": "1311",
+    "diferencia": 2500.0,
+    "causas": [],
+    "residuo_no_explicado": 2500.0
+   }
+  ],
+  "resumen": "Explicado con los chequeos C1-C5.",
+  "ajustes_propuestos": [],
+  "pasos": 0,
+  "tokens_entrada": 0,
+  "tokens_salida": 0,
+  "costo_usd": 0.0,
+  "latencia_s": 0.005,
+  "incompleto": false,
+  "corte": null
+ },
+ "esperado": [
+  {
+   "causa": "otra",
+   "cuenta": "1311",
+   "monto": 2500.0
+  }
+ ],
+ "puntaje": {
+  "acierto": true,
+  "encontradas": 1,
+  "esperadas": 1,
+  "falsos_culpables": 0,
+  "residuo_ok": true
+ }
+}

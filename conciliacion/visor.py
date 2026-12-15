@@ -310,12 +310,12 @@ function evals(){
   for (const r of tabs) for (const f of r.filas) { const k = f.modo==="workflow" ? "Solo SQL" : r.titulo; celdas[f.escenario+"|"+k] = f; }
   const resueltos = k => Object.keys(DATOS.escenarios).filter(e => { const f = celdas[e+"|"+k]; return f && f.aciertos===f.corridas; }).length;
   $("#main").innerHTML = `<h2 class="titulo">¿Dónde aporta el agente?</h2>
-    <p class="bajada">Los mismos 11 escenarios, con respuesta conocida, resueltos solo con SQL y con el agente. Un escenario cuenta como resuelto si acierta en todas sus corridas.</p>
+    <p class="bajada">Los mismos ${Object.keys(DATOS.escenarios).length} escenarios, con respuesta conocida, resueltos solo con SQL y con el agente. Un escenario cuenta como resuelto si acierta en todas sus corridas.</p>
     <div class="tabla"><table class="matriz"><thead><tr><th>Escenario</th>${columnas.map(c=>`<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>
     ${Object.entries(DATOS.escenarios).map(([e,d]) => `<tr><td><b>${e}</b> ${esc(d)}</td>${columnas.map(c => { const f = celdas[e+"|"+c];
       return !f ? '<td class="celda gris">—</td>' : `<td class="celda ${f.aciertos===f.corridas?"ok":f.aciertos?"":"mal"}">${f.aciertos}/${f.corridas}${f.modo==="hibrido"?`<br><small class="gris">${f.pasos.toFixed(1)} pasos · ${f.latencia_s.toFixed(0)}s</small>`:""}</td>`; }).join("")}</tr>`).join("")}
-    <tr><td><b>Resueltos</b></td>${columnas.map(c=>`<td class="celda">${resueltos(c)}/11</td>`).join("")}</tr></tbody></table></div>
-    <p class="ayuda" style="margin-top:16px">11 escenarios sirven para encontrar patrones de falla, no para afirmar un porcentaje de precisión.</p>`;
+    <tr><td><b>Resueltos</b></td>${columnas.map(c=>`<td class="celda">${resueltos(c)}/${Object.keys(DATOS.escenarios).length}</td>`).join("")}</tr></tbody></table></div>
+    <p class="ayuda" style="margin-top:16px">${Object.keys(DATOS.escenarios).length} escenarios sirven para encontrar patrones de falla, no para afirmar un porcentaje de precisión.</p>`;
 }
 
 function vista(v){

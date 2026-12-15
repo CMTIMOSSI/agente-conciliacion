@@ -39,7 +39,7 @@ def test_e8_duplicado_legitimo_no_es_c2(conn_admin):
     assert [x["chequeo"] for x in h] == ["C3"]  # solo la no contabilizada
 
 
-@pytest.mark.parametrize("esc", ["E5", "E10"])
+@pytest.mark.parametrize("esc", ["E5", "E10", "E12"])
 def test_causas_que_ningun_chequeo_ve(esc, conn_admin):
     assert _hallazgos(esc, conn_admin) == []
 

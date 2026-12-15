@@ -84,8 +84,7 @@ def test_operacion_trae_sus_asientos_sin_filtro_de_fecha(conn_agente):
     op = json.loads(salida)["operaciones"][0]
     assert len(op["asientos"]) == 1
     asiento = op["asientos"][0]
-    assert asiento["fecha_contable"] == "2026-12-02" and asiento["origen"] in ("automatico", "reversa")
-    assert {l["cuenta"] for l in asiento["lineas"]} == {"1311", "1110"}
+    assert "| 2026-12-02 |" in asiento and "D 1311 18000" in asiento and "H 1110 18000" in asiento
     assert set(op) == {"referencia_operacion", "entidad", "entidad_id", "tipo_evento", "importe",
                        "fecha_hora", "asientos"}
 
@@ -109,3 +108,14 @@ def test_con_asientos_el_recorte_conserva_los_totales(conn_agente):
     filtrada, _ = herramientas.ejecutar(_ctx(conn_agente), "buscar_operaciones_core",
                                         {"tipo_evento": "REVERSA_COBRO"})
     assert "recortado" not in filtrada
+
+
+def test_busqueda_de_un_mes_entra_sin_recorte(conn_agente):
+    """E12: la operación con asiento por otro importe tiene que verse en una búsqueda del mes completo."""
+    escenarios.cargar("E12")
+    salida, _ = herramientas.ejecutar(_ctx(conn_agente), "buscar_operaciones_core",
+                                      {"desde": "2026-11-01", "hasta": "2026-11-30"})
+    assert "recortado" not in salida
+    datos = json.loads(salida)
+    assert datos["mostradas"] == datos["total_operaciones"]
+    assert any(o["importe"] == "25000" and "H 1311 22500" in a for o in datos["operaciones"] for a in o["asientos"])

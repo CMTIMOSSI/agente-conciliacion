@@ -22,26 +22,27 @@ def paso(texto, nombre, **args):
 
 
 GUIONES = {
-    "E11": [
+    "E12": [
         paso("Arranco por las diferencias y los chequeos automáticos.", "obtener_diferencias", cierre_id=1),
-        paso("La 1311 tiene −18.000 y ningún chequeo lo explica. Busco operaciones de noviembre por ese importe.",
-             "buscar_operaciones_core", desde="2026-11-01", hasta="2026-11-30", importe=18000),
-        paso("Hay un cobro y su reversa (OP-5063) sobre la misma cuota. Veo cómo se contabilizó la reversa.",
-             "buscar_asientos", referencia="OP-5063"),
-        paso("La reversa del 20/11 está contabilizada con fecha 02/12: fuera del período. Consulto la regla.",
-             "buscar_manual", pregunta="fecha contable de la reversa de un cobro"),
-        paso("El manual (p. 5) dice que la reversa va con la fecha de la operación y que requiere ajuste. Lo propongo.",
-             "proponer_ajuste", causa="otra: reversa contabilizada en otro período", cuenta_debe="1311",
-             cuenta_haber="1110", importe=18000,
-             evidencia="OP-5063 (reversa 20/11) contabilizada el 02/12 en asiento 1063; manual p. 5"),
+        paso("La 1311 tiene +2.500 y ningún chequeo lo explica: el mayor tiene 2.500 más que el core. "
+             "Miro las operaciones del mes con sus asientos.",
+             "buscar_operaciones_core", desde="2026-11-01", hasta="2026-11-30"),
+        paso("OP-5059 cobró 25.000 de la cuota 3154, pero su asiento 1059 acreditó 22.500 en la 1311: "
+             "faltan 2.500 de haber. Verifico el asiento completo.", "buscar_asientos", referencia="OP-5059"),
+        paso("Confirmado: un solo asiento, misma fecha, por 22.500. Consulto el manual sobre el importe del asiento.",
+             "buscar_manual", pregunta="importe del asiento de un cobro de cuota"),
+        paso("El manual (p. 4) dice que el importe es el capital de la cuota. Propongo completar la diferencia.",
+             "proponer_ajuste", causa="otra: asiento por importe menor al de la operación", cuenta_debe="1110",
+             cuenta_haber="1311", importe=2500,
+             evidencia="OP-5059 por 25.000; asiento 1059 por 22.500; manual p. 4"),
         Respuesta(texto="Toda la diferencia queda explicada.", llamadas=[Llamada("fin", "entregar_informe", {
-            "resumen": "La diferencia de −18.000 en 1311 se debe a la reversa de un cobro registrada en noviembre "
-                       "y contabilizada en diciembre. Se propone el ajuste en el período correcto.",
-            "cuentas": [{"cuenta": "1311", "diferencia": -18000, "residuo_no_explicado": 0, "causas": [{
-                "tipo": "otra", "monto": -18000,
-                "evidencia": ["OP-5063", "asiento 1063 (fecha contable 2026-12-02)", "cuota 3153", "manual p. 5"],
-                "descripcion": "Reversa del cobro de la cuota 3153 registrada en el core el 20/11 y contabilizada "
-                               "el 02/12: el mayor de noviembre tiene el cobro pero no su reversa."}]}]})]),
+            "resumen": "La diferencia de +2.500 en 1311 se debe a que el cobro OP-5059 (25.000) se contabilizó "
+                       "por 22.500. Se propone un ajuste por los 2.500 faltantes.",
+            "cuentas": [{"cuenta": "1311", "diferencia": 2500, "residuo_no_explicado": 0, "causas": [{
+                "tipo": "otra", "monto": 2500,
+                "evidencia": ["OP-5059", "asiento 1059", "cuota 3154", "manual p. 4"],
+                "descripcion": "El cobro OP-5059 de la cuota 3154 fue de 25.000 en el core, pero el asiento 1059 "
+                               "acreditó solo 22.500 en la 1311."}]}]})]),
     ],
     "E7": [
         paso("Arranco por las diferencias y los chequeos automáticos.", "obtener_diferencias", cierre_id=1),
@@ -85,7 +86,7 @@ def main():
         pasos = []
         llm = LLMGuion(guion)
         llm.nombre, llm.modelo = "ejemplo", "guion"
-        informe = agente.investigar(1, llm, traza=pasos)
+        informe = agente.investigar(1, llm, traza=pasos)  # E7 y E12 tienen residuo: se llama al agente
         with conectar_admin() as adm:
             esp = evals.esperados(adm, esc)
         puntaje = evals.puntuar(informe, esp)

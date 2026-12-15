@@ -146,7 +146,7 @@ def tabla_markdown(filas: list[dict], titulo: str = "") -> str:
         resueltos = sum(f["aciertos"] == f["corridas"] for f in del_modo)
         costo = sum(f["costo_usd"] * f["corridas"] for f in del_modo)
         lineas.append(f"| {modo} | {resueltos}/{len(del_modo)} | {costo:.4f} |")
-    lineas += ["", "_Límite: 11 escenarios sirven para encontrar patrones de falla, "
+    lineas += ["", f"_Límite: {len({f['escenario'] for f in filas})} escenarios sirven para encontrar patrones de falla, "
                "no para afirmar un porcentaje de precisión._"]
     return "\n".join(lineas)
 

@@ -88,3 +88,11 @@
 - **Cambio (uno solo, código):** los errores de formato se traducen a instrucciones cortas en español, por cuenta y por causa. Por ejemplo: "cuenta 1311, causa #1: falta el campo 'descripcion'. Tiene que ser una o dos oraciones que expliquen la causa." Igual para el tipo inválido, la evidencia vacía, los montos no numéricos y el cuadre.
 - **Validación (sin modelo):** tests con el caso real de la iteración 5. 108 tests pasan.
 - **Resultado con el modelo:** *pendiente: se mide en la próxima corrida de E5, E7 y E10.*
+
+## E12 · Nuevo escenario de causa no prevista (15/12/2026)
+
+- **Por qué:** con C5, E11 dejó de ser una causa que ningún chequeo prevé, que era el argumento central del agente. Hacía falta otro escenario que cumpla ese rol.
+- **Causa:** el cobro OP-5059 (cuota 3154) es de 25.000 en el core, pero la interfaz lo contabilizó por 22.500 (asiento 1059). El asiento existe, tiene la fecha correcta y es uno solo, así que ningún chequeo C1–C5 lo ve. Diferencia en 1311: +2.500. Esperado: `otra`, +2.500.
+- **Es descubrible con las herramientas:** una búsqueda de operaciones del mes muestra "importe 25000" al lado de "asiento 1059 | … | H 1311 22500". Para que entrara completa, se compactó el formato de los asientos (una línea por asiento): la búsqueda del mes completo pasó de recortarse en 6.000 caracteres a ocupar unos 4.800.
+- **Línea base:** solo SQL, 9/12 (falla E5, E7 y E12).
+- **Ojo para el futuro:** si E12 se vuelve frecuente, se convierte en un chequeo C6 (importe del asiento distinto del de la operación). Es el ciclo esperado: el agente descubre y lo repetido pasa a SQL.

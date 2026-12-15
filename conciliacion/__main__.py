@@ -1,7 +1,7 @@
 """Línea de comandos.
 
   python -m conciliacion esquema                 crea el esquema y el rol del agente
-  python -m conciliacion datos                   genera y verifica los 11 escenarios
+  python -m conciliacion datos                   genera y verifica todos los escenarios
   python -m conciliacion cargar E6               carga un escenario
   python -m conciliacion conciliar               informe en modo "solo workflow"
   python -m conciliacion investigar [-v]         informe del agente (modo híbrido)
@@ -82,7 +82,7 @@ def main(argv=None) -> int:
             ok = all(abs(real[k] - esperado.get(k, 0)) < 0.01 for k in real)
             errores += not ok
             print(f"{esc:<4} {'OK ' if ok else 'MAL'} {escenarios.DESCRIPCIONES[esc]:<55} diferencias {real}")
-        print("Queda cargado E11. Usá 'cargar' para elegir otro.")
+        print(f"Queda cargado {escenarios.ESCENARIOS[-1]}. Usá 'cargar' para elegir otro.")
         return 1 if errores else 0
 
     elif a.comando == "cargar":

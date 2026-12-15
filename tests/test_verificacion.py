@@ -106,3 +106,13 @@ def test_imputacion_unica_coincide_con_la_pagina_4_del_manual():
     for (evento, _estado), cuentas in IMPUTACION_MANUAL.items():
         if evento in filas:
             assert filas[evento] == cuentas
+
+
+def test_e12_otra_con_la_operacion_y_su_asiento_pasa(conn_agente):
+    """La explicación correcta de E12 (operación y asiento por importes distintos) se acepta."""
+    escenarios.cargar("E12")
+    op = conn_agente.execute("""SELECT o.referencia_operacion, a.nro_asiento FROM operaciones_core o
+        JOIN asientos_mayor a ON a.referencia_operacion = o.referencia_operacion AND a.haber > 0
+        WHERE a.haber <> o.importe""").fetchone()
+    informe = [_cuenta("1311", 2500, [("otra", 2500, [op["referencia_operacion"], f"asiento {op['nro_asiento']}"])])]
+    assert verificar_informe(conn_agente, 1, informe) == []

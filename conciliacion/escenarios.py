@@ -53,7 +53,8 @@ DESCRIPCIONES = {
     "E8": "Duplicado legítimo (trampa) + no contabilizada",
     "E9": "Sin diferencia",
     "E10": "Residuo inexplicable con las herramientas",
-    "E11": "Causa no prevista: reversa contabilizada en otro período",
+    "E11": "Reversa contabilizada en otro período (la detecta C5)",
+    "E12": "Causa no prevista: asiento por un importe distinto del de la operación",
 }
 ESCENARIOS = list(DESCRIPCIONES)
 
@@ -84,6 +85,7 @@ class Evento:
     contabilizar: bool = True
     duplicar: bool = False
     fecha_contable_forzada: date | None = None
+    importe_contable: float | None = None  # E12: el asiento se registra por otro importe
     referencia: str = ""
 
 
@@ -182,8 +184,9 @@ class Libro:
             debe, haber = self.parametria[(ev.tipo, estado_param)]
             fc = ev.fecha_contable_forzada or fecha_contable_de(ev.fecha_hora)
             veces = 2 if ev.duplicar else 1
+            importe = ev.importe if ev.importe_contable is None else ev.importe_contable
             for _ in range(veces):
-                self._asentar(ev.referencia, debe, haber, ev.importe, fc, "automatico", "interfaz")
+                self._asentar(ev.referencia, debe, haber, importe, fc, "automatico", "interfaz")
 
     def esperar(self, causa: str, cuenta: str, monto: float, referencias: str = "",
                 eventos: list | None = None) -> None:
@@ -295,6 +298,17 @@ def causa_reversa_otro_periodo(libro: Libro, monto: float) -> None:
     libro.esperar("otra", "1311", -monto, "", [ev])
 
 
+def causa_importe_distinto(libro: Libro, capital: float, contabilizado: float) -> None:
+    """Causa no prevista (E12): el cobro existe en el core y tiene su asiento, con la fecha correcta
+    y una sola vez, pero la interfaz contabilizó otro importe. Ningún chequeo C1-C5 lo mira."""
+    pid = libro.nuevo_prestamo(capital, 6, date(2026, 7, 12))
+    libro.cobrar_al_dia(pid, 3)
+    cuota = libro.cuotas_de(pid)[3]  # vence 12/11
+    ev = libro.programar(cuota, "COBRO_VIGENTE", datetime(2026, 11, 12, 11, 0),
+                         importe_contable=contabilizado)
+    libro.esperar("otra", "1311", capital - contabilizado, "", [ev])
+
+
 # ---------------- armado de cada escenario ----------------
 def construir(escenario: str) -> Libro:
     if escenario not in DESCRIPCIONES:
@@ -315,6 +329,8 @@ def construir(escenario: str) -> Libro:
         causa_parametria(libro)
     if escenario == "E11":
         causa_reversa_otro_periodo(libro, 18000)
+    if escenario == "E12":
+        causa_importe_distinto(libro, 25000, 22500)
 
     libro.aplicar()
     libro.resolver_referencias()

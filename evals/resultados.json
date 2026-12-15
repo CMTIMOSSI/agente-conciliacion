@@ -1,6 +1,6 @@
 {
  "titulo": "solo workflow",
- "fecha": "2026-12-15T15:12:06",
+ "fecha": "2026-12-15T15:14:33",
  "filas": [
   {
    "escenario": "E1",
@@ -12,7 +12,7 @@
    "falsos_culpables": 0,
    "pasos": 0,
    "costo_usd": 0.0,
-   "latencia_s": 0.007
+   "latencia_s": 0.004
   },
   {
    "escenario": "E2",
@@ -24,7 +24,7 @@
    "falsos_culpables": 0,
    "pasos": 0,
    "costo_usd": 0.0,
-   "latencia_s": 0.008
+   "latencia_s": 0.005
   },
   {
    "escenario": "E3",
@@ -36,7 +36,7 @@
    "falsos_culpables": 0,
    "pasos": 0,
    "costo_usd": 0.0,
-   "latencia_s": 0.007
+   "latencia_s": 0.006
   },
   {
    "escenario": "E4",
@@ -48,7 +48,7 @@
    "falsos_culpables": 0,
    "pasos": 0,
    "costo_usd": 0.0,
-   "latencia_s": 0.005
+   "latencia_s": 0.004
   },
   {
    "escenario": "E5",
@@ -60,7 +60,7 @@
    "falsos_culpables": 0,
    "pasos": 0,
    "costo_usd": 0.0,
-   "latencia_s": 0.008
+   "latencia_s": 0.004
   },
   {
    "escenario": "E6",
@@ -72,7 +72,7 @@
    "falsos_culpables": 0,
    "pasos": 0,
    "costo_usd": 0.0,
-   "latencia_s": 0.006
+   "latencia_s": 0.004
   },
   {
    "escenario": "E7",
@@ -84,7 +84,7 @@
    "falsos_culpables": 0,
    "pasos": 0,
    "costo_usd": 0.0,
-   "latencia_s": 0.008
+   "latencia_s": 0.004
   },
   {
    "escenario": "E8",
@@ -96,7 +96,7 @@
    "falsos_culpables": 0,
    "pasos": 0,
    "costo_usd": 0.0,
-   "latencia_s": 0.008
+   "latencia_s": 0.004
   },
   {
    "escenario": "E9",
@@ -108,7 +108,7 @@
    "falsos_culpables": 0,
    "pasos": 0,
    "costo_usd": 0.0,
-   "latencia_s": 0.005
+   "latencia_s": 0.004
   },
   {
    "escenario": "E10",
@@ -120,11 +120,11 @@
    "falsos_culpables": 0,
    "pasos": 0,
    "costo_usd": 0.0,
-   "latencia_s": 0.005
+   "latencia_s": 0.006
   },
   {
    "escenario": "E11",
-   "descripcion": "Causa no prevista: reversa contabilizada en otro período",
+   "descripcion": "Reversa contabilizada en otro período (la detecta C5)",
    "modo": "workflow",
    "aciertos": 1,
    "corridas": 1,
@@ -133,6 +133,18 @@
    "pasos": 0,
    "costo_usd": 0.0,
    "latencia_s": 0.005
+  },
+  {
+   "escenario": "E12",
+   "descripcion": "Causa no prevista: asiento por un importe distinto del de la operación",
+   "modo": "workflow",
+   "aciertos": 0,
+   "corridas": 1,
+   "errores": 0,
+   "falsos_culpables": 0,
+   "pasos": 0,
+   "costo_usd": 0.0,
+   "latencia_s": 0.004
   }
  ]
 }
