@@ -27,6 +27,7 @@ from .db import conectar_agente
 from .llm import LLM
 from .modelos import InformeCierre, InformeCuenta
 from .prompts import SISTEMA, pedido_inicial
+from .verificacion import verificar_informe
 
 MAX_ENTREGAS_RECHAZADAS = 3
 MAX_RESPUESTAS_SIN_HERRAMIENTA = 2
@@ -67,8 +68,10 @@ def compactar(mensajes: list[dict]) -> list[dict]:
     return salida
 
 
-def _validar_entrega(argumentos: dict, cierre_id: int, difs_reales: dict[str, float]):
-    """Devuelve (informe, None) si es válido, o (None, mensaje de error para el modelo)."""
+def _validar_entrega(argumentos: dict, cierre_id: int, difs_reales: dict[str, float], conn=None):
+    """Devuelve (informe, None) si es válido, o (None, mensaje de error para el modelo).
+    Tres niveles: forma (Pydantic: tipos, cuadre), cuentas y diferencias reales, y evidencia
+    verificada contra la base (verificacion.py)."""
     try:
         cuentas = [InformeCuenta(**c) for c in argumentos.get("cuentas", [])]
     except (ValidationError, TypeError) as e:
@@ -85,6 +88,8 @@ def _validar_entrega(argumentos: dict, cierre_id: int, difs_reales: dict[str, fl
         real = difs_reales.get(c.cuenta)
         if real is not None and abs(c.diferencia - real) > 0.01:
             errores.append(f"Cuenta {c.cuenta}: la diferencia real es {real:.2f}, no {c.diferencia:.2f}")
+    if not errores and conn is not None:
+        errores = verificar_informe(conn, cierre_id, cuentas)
     if errores:
         return None, "Informe rechazado: " + " | ".join(errores)
     return InformeCierre(cierre_id=cierre_id, modo="hibrido", cuentas=cuentas,
@@ -156,7 +161,7 @@ def investigar(cierre_id: int, llm: LLM, conn=None, verbose: bool = False,
             for llamada in resp.llamadas:
                 t0 = time.perf_counter()
                 if llamada.nombre == "entregar_informe":
-                    candidato, error = _validar_entrega(llamada.argumentos, cierre_id, difs_reales)
+                    candidato, error = _validar_entrega(llamada.argumentos, cierre_id, difs_reales, conn)
                     if candidato:
                         informe = candidato
                         contenido, es_error = "Informe aceptado.", False

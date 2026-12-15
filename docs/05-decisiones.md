@@ -42,6 +42,7 @@
 - **Por qué:** un informe contable que no cuadra no se entrega. La validación mecánica convierte "el modelo suele hacerlo bien" en "nunca sale mal".
 - **Alternativas válidas:** *structured outputs* del proveedor (garantiza el formato, no el cuadre), o pedir JSON en texto y parsearlo (frágil con modelos chicos).
 - **Costo:** algunas vueltas extra cuando el modelo se equivoca.
+- **Agregado después de la primera corrida real:** la evidencia también se verifica contra la base (`verificacion.py`). El modelo había citado asientos contabilizados como prueba de una "operación no contabilizada", y la validación de forma lo aceptó. Ahora cada referencia tiene que existir y respaldar el tipo de causa. Ver [08 Iteraciones](08-iteraciones.md).
 
 ## D6. Modelo local por defecto (Ollama), intercambiable con Claude
 

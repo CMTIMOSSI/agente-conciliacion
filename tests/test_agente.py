@@ -25,12 +25,19 @@ def test_circuito_completo_imitando_workflow(conn_agente):
     assert {c.cuenta for c in informe.cuentas} == {"1311", "1312"}
 
 
+def _op_sin_asiento(conn):
+    return conn.execute("""SELECT referencia_operacion FROM operaciones_core o WHERE NOT EXISTS
+        (SELECT 1 FROM asientos_mayor a WHERE a.referencia_operacion = o.referencia_operacion)""").fetchone()[
+        "referencia_operacion"]
+
+
 def test_informe_que_no_cuadra_se_rechaza_y_se_corrige(conn_agente):
     escenarios.cargar("E3")
+    ref = _op_sin_asiento(conn_agente)
     malo = _entregar([{"cuenta": "1311", "diferencia": 35000, "residuo_no_explicado": 0, "causas": [
-        {"tipo": "no_contabilizada", "monto": 30000, "evidencia": ["OP-1"], "descripcion": "falta asiento"}]}])
+        {"tipo": "no_contabilizada", "monto": 30000, "evidencia": [ref], "descripcion": "falta asiento"}]}])
     bueno = _entregar([{"cuenta": "1311", "diferencia": 35000, "residuo_no_explicado": 5000, "causas": [
-        {"tipo": "no_contabilizada", "monto": 30000, "evidencia": ["OP-1"], "descripcion": "falta asiento"}]}], "e2")
+        {"tipo": "no_contabilizada", "monto": 30000, "evidencia": [ref], "descripcion": "falta asiento"}]}], "e2")
     informe = investigar(1, LLMGuion([malo, bueno]), conn=conn_agente)
     assert not informe.incompleto
     assert informe.cuentas[0].residuo_no_explicado == 5000

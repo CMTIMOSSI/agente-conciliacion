@@ -1,0 +1,69 @@
+"""La evidencia del informe se verifica contra la base: no alcanza con citar algo."""
+import pytest
+
+from conciliacion import agente, escenarios
+from conciliacion.llm import Llamada, Respuesta
+from conciliacion.llm_falso import LLMGuion, LLMImitaWorkflow
+from conciliacion.modelos import Causa, InformeCuenta
+from conciliacion.verificacion import verificar_informe
+
+
+def _cuenta(cuenta, dif, causas, residuo=0.0):
+    return InformeCuenta(cuenta=cuenta, diferencia=dif, residuo_no_explicado=residuo,
+                         causas=[Causa(tipo=t, monto=m, evidencia=e, descripcion="descripción") for t, m, e in causas])
+
+
+def test_caso_real_del_14_12_se_rechaza(conn_agente):
+    """El informe que entregó qwen2.5:7b en E11: 'no contabilizada' citando asientos contabilizados."""
+    escenarios.cargar("E11")
+    evidencia_textual = ["Asiento 1025 (referencia OP-5025)", "Asiento 1039 (referencia OP-5039)",
+                         "Asiento 1057 (referencia OP-5057)"]
+    informe = [_cuenta("1311", -18000, [("no_contabilizada", -18000, evidencia_textual)])]
+    errores = verificar_informe(conn_agente, 1, informe)
+    assert errores and "sí tienen asiento" in errores[0]
+
+
+def test_referencia_inventada(conn_agente):
+    escenarios.cargar("E3")
+    errores = verificar_informe(conn_agente, 1, [_cuenta("1311", 35000, [("no_contabilizada", 35000, ["OP-99999"])])])
+    assert "no existen: OP-99999" in errores[0]
+
+
+def test_duplicado_legitimo_no_pasa_como_duplicado(conn_agente):
+    """E8: dos cobros del mismo importe con referencias distintas. No es duplicado."""
+    escenarios.cargar("E8")
+    refs = [r["referencia_operacion"] for r in conn_agente.execute(
+        "SELECT referencia_operacion FROM operaciones_core WHERE importe = 30000 "
+        "AND fecha_hora::date = '2026-11-18'").fetchall()]
+    errores = verificar_informe(conn_agente, 1, [_cuenta("1311", 15000, [("duplicado_sin_reversar", 15000, refs)])])
+    assert errores and "NO es duplicado" in errores[0]
+
+
+def test_cambio_de_estado_sin_cambio_en_la_ventana(conn_agente):
+    escenarios.cargar("E1")
+    otra = conn_agente.execute("SELECT id FROM cuotas WHERE estado = 'vigente' LIMIT 1").fetchone()["id"]
+    errores = verificar_informe(conn_agente, 1, [_cuenta("1311", 40000, [("cambio_estado_cierre", 40000,
+                                                                          [f"cuota {otra}"])])])
+    assert errores
+
+
+@pytest.mark.parametrize("esc", ["E1", "E2", "E3", "E4", "E6", "E8"])
+def test_la_evidencia_de_los_chequeos_sql_pasa(esc, conn_agente):
+    """Lo que encuentran C1-C4 es evidencia verdadera: el verificador no puede rechazarlo."""
+    escenarios.cargar(esc)
+    informe = agente.investigar(1, LLMImitaWorkflow(), conn=conn_agente)
+    assert not informe.incompleto
+
+
+def test_el_agente_corrige_o_deja_residuo(conn_agente):
+    """Rechazado por evidencia falsa, el modelo entrega con residuo: es aceptado."""
+    escenarios.cargar("E11")
+    falso = Respuesta(llamadas=[Llamada("a", "entregar_informe", {"resumen": "x", "cuentas": [
+        {"cuenta": "1311", "diferencia": -18000, "residuo_no_explicado": 0,
+         "causas": [{"tipo": "no_contabilizada", "monto": -18000, "evidencia": ["OP-99999"], "descripcion": "x x x x"}]}]})])
+    honesto = Respuesta(llamadas=[Llamada("b", "entregar_informe", {"resumen": "x", "cuentas": [
+        {"cuenta": "1311", "diferencia": -18000, "residuo_no_explicado": -18000, "causas": []}]})])
+    traza = []
+    informe = agente.investigar(1, LLMGuion([falso, honesto]), conn=conn_agente, traza=traza)
+    assert not informe.incompleto and informe.cuentas[0].residuo_no_explicado == -18000
+    assert [p["es_error"] for p in traza if p["tipo"] == "entrega"] == [True, False]

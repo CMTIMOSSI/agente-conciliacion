@@ -36,6 +36,7 @@ El loop del agente está escrito a mano, sin framework, para que se entienda: [c
 | Escribe en la contabilidad | Rol de Postgres de solo lectura | No |
 | SQL arbitrario | No hay herramienta de SQL libre, solo filtros | No |
 | Informe que no cuadra o sin evidencia | Validación en código; si falla, el modelo corrige | No |
+| Evidencia falsa ("no contabilizada" citando asientos que sí existen) | Cada referencia se verifica en la base y tiene que respaldar el tipo de causa | No |
 | Investiga o gasta sin fin | Topes por llamada (tokens de salida, timeout), por investigación (pasos, tokens, tiempo, USD) y por corrida de evals (USD); bucles detectados | No |
 | Consulta que cuelga la base | `statement_timeout` en el rol del agente | No |
 | Inventa causas | Residuo como respuesta válida + casos trampa en las evals | Se mide |
@@ -68,7 +69,7 @@ ollama pull qwen2.5:7b
 
 python -m conciliacion esquema      # crea el esquema y el rol del agente
 python -m conciliacion datos        # genera y verifica los 11 escenarios
-python -m pytest -q                 # 75 tests: usan Postgres, no el modelo (recrean el esquema)
+python -m pytest -q                 # 86 tests: usan Postgres, no el modelo (recrean el esquema)
 python -m conciliacion verificar    # base, Ollama, modelo y manual: todo responde
 ```
 
@@ -98,6 +99,7 @@ GitHub → Settings → Pages → *Deploy from a branch* → `main` y carpeta `/
 | [05 Decisiones](docs/05-decisiones.md) | Qué se eligió, por qué, alternativas válidas y costo |
 | [06 Caso de estudio](docs/06-caso-de-estudio.md) | Una página para entrevistas |
 | [07 Guion de demo](docs/07-guion-demo.md) | Demo de 5 minutos y preguntas frecuentes |
+| [08 Iteraciones](docs/08-iteraciones.md) | Cada corrida real: qué falló, qué se cambió y qué pasó |
 
 ## Estructura
 
@@ -105,7 +107,7 @@ GitHub → Settings → Pages → *Deploy from a branch* → `main` y carpeta `/
 conciliacion/   escenarios · deterministico (SQL) · herramientas · manual (RAG) · prompts
                 agente (el loop) · llm (Ollama / Claude) · evals · analisis · trazas · visor
 sql/            esquema y rol de solo lectura
-tests/          75 tests: datos, chequeos, herramientas, loop, guardrails, evals, visor, CLI
+tests/          86 tests: datos, chequeos, herramientas, loop, guardrails, evals, visor, CLI
 docs/           documentación, manual (md y PDF) y demo (visor)
 evals/          resultados por modelo y análisis de errores
 trazas/         registro de cada investigación

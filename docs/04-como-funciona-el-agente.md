@@ -35,7 +35,8 @@ Un agente es **un loop**: el modelo mira lo que tiene, decide qué herramienta u
 | 5 | `conciliacion/prompts.py` | Las instrucciones | El documento funcional que le darías a un analista nuevo |
 | 6 | `conciliacion/agente.py` | **El loop** | Un `LOOP ... EXIT WHEN` con un contador |
 | 7 | `conciliacion/llm.py` | Cómo se habla con Claude u Ollama | Un adaptador para dos proveedores |
-| 8 | `conciliacion/evals.py` | Cómo se mide | Casos de prueba con resultado esperado |
+| 8 | `conciliacion/verificacion.py` | Cómo se verifica la evidencia contra los datos | Un `CHECK` de negocio sobre el informe |
+| 9 | `conciliacion/evals.py` | Cómo se mide | Casos de prueba con resultado esperado |
 
 ## Las tres capas
 
@@ -137,6 +138,7 @@ Cuando se agota un presupuesto, el informe dice cuál (`corte`) y lo no verifica
 |---|---|---|
 | Informe que no cuadra | Causas + residuo = diferencia, por cuenta | `modelos.py` |
 | Causa sin evidencia | Evidencia obligatoria | `modelos.py` |
+| Evidencia falsa o que no respalda la causa | Cada referencia citada se verifica en la base y tiene que ser coherente con el tipo de causa (por ejemplo, una "no contabilizada" tiene que citar una operación sin asiento) | `verificacion.py` |
 | Cambiar la diferencia para que cierre | Se compara contra la diferencia real | `agente.py` |
 | Inventar causas | Residuo como respuesta válida + casos trampa E8–E10 | `prompts.py`, evals |
 | Ajustes desmedidos | Máximo 5 por investigación; importe ≤ diferencia total; debe ≠ haber (también en la base) | `herramientas.py`, `sql/01_esquema.sql` |
