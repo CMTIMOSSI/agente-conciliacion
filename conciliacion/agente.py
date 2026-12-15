@@ -68,14 +68,60 @@ def compactar(mensajes: list[dict]) -> list[dict]:
     return salida
 
 
+CAMPOS_CAUSA = {
+    "tipo": "uno de: cambio_estado_cierre, duplicado_sin_reversar, no_contabilizada, "
+            "asiento_manual_sin_correlato, parametria_incorrecta, otra",
+    "monto": "un número con signo: su aporte a la diferencia (mayor − core)",
+    "evidencia": "una lista con al menos una referencia concreta, por ejemplo [\"OP-5063\", \"asiento 1063\"]",
+    "descripcion": "una o dos oraciones que expliquen la causa",
+}
+
+
+def explicar_errores(error: ValidationError, cuenta: str) -> list[str]:
+    """Iteración 7: traduce los errores de Pydantic a instrucciones cortas en español.
+    En la iteración 5 el modelo omitió 'descripcion' tres veces seguidas: el error crudo
+    (largo y en inglés) no le decía qué corregir."""
+    mensajes = []
+    for err in error.errors():
+        loc = [str(x) for x in err["loc"]]
+        campo = loc[-1] if loc else ""
+        donde = f"cuenta {cuenta}"
+        if len(loc) >= 2 and loc[0] == "causas":
+            donde += f", causa #{int(loc[1]) + 1}"
+        tipo = err["type"]
+        if tipo == "missing":
+            explicacion = CAMPOS_CAUSA.get(campo, "un valor")
+            mensajes.append(f"{donde}: falta el campo '{campo}'. Tiene que ser {explicacion}.")
+        elif tipo == "literal_error":
+            mensajes.append(f"{donde}: el tipo {err.get('input')!r} no es válido. Usá {CAMPOS_CAUSA['tipo']}.")
+        elif tipo in ("too_short", "string_too_short") and campo == "evidencia":
+            mensajes.append(f"{donde}: la evidencia está vacía. Tiene que ser {CAMPOS_CAUSA['evidencia']}.")
+        elif tipo in ("too_short", "string_too_short"):
+            mensajes.append(f"{donde}: '{campo}' es demasiado corto. Tiene que ser {CAMPOS_CAUSA.get(campo, 'más largo')}.")
+        elif tipo in ("float_parsing", "float_type", "int_parsing"):
+            mensajes.append(f"{donde}: '{campo}' tiene que ser un número sin símbolos (vino {err.get('input')!r}).")
+        elif tipo == "value_error":
+            mensajes.append(f"{donde}: {str(err.get('ctx', {}).get('error', err['msg']))}")
+        else:
+            mensajes.append(f"{donde}: '{campo}' inválido ({err['msg']}).")
+    return mensajes
+
+
 def _validar_entrega(argumentos: dict, cierre_id: int, difs_reales: dict[str, float], conn=None):
     """Devuelve (informe, None) si es válido, o (None, mensaje de error para el modelo).
     Tres niveles: forma (Pydantic: tipos, cuadre), cuentas y diferencias reales, y evidencia
     verificada contra la base (verificacion.py)."""
-    try:
-        cuentas = [InformeCuenta(**c) for c in argumentos.get("cuentas", [])]
-    except (ValidationError, TypeError) as e:
-        return None, f"Informe rechazado: {e}"
+    cuentas, errores_forma = [], []
+    for i, c in enumerate(argumentos.get("cuentas") or []):
+        try:
+            cuentas.append(InformeCuenta(**c))
+        except ValidationError as e:
+            errores_forma += explicar_errores(e, c.get("cuenta", f"#{i + 1}") if isinstance(c, dict) else f"#{i + 1}")
+        except TypeError:
+            errores_forma.append(f"La cuenta #{i + 1} no es un objeto con cuenta, diferencia, causas y residuo_no_explicado.")
+    if errores_forma:
+        return None, ("Informe rechazado por formato. Corregí esto y volvé a llamar a entregar_informe con el "
+                      "informe COMPLETO:\n- " + "\n- ".join(errores_forma))
     errores = []
     informadas = {c.cuenta for c in cuentas}
     faltan = set(difs_reales) - informadas

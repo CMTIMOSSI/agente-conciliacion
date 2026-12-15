@@ -81,3 +81,10 @@
 - **Validación (sin modelo):** tests nuevos. E2 no llama al LLM y devuelve la causa de C2; E7, que tiene residuo, sí lo llama. Los tests de la mecánica del loop usan `solo_residuo=False` para seguir probándolo. 106 tests pasan.
 - **Efecto:** el modo híbrido nunca queda por debajo del SQL en lo ya explicado y deja de gastar en esos casos. El agente se usa solo en E5, E7 y E10 (y en E12, cuando exista).
 - **Costo:** los ajustes de las causas que explica SQL ya no los propone el agente. Si hacen falta, pueden salir de reglas fijas del manual (páginas 6 y 8): queda en el backlog.
+
+## Iteración 7 · Rechazos de formato que dicen qué corregir (15/12/2026)
+
+- **Problema (iteración 5):** el modelo entregó el informe tres veces sin el campo `descripcion`. El rechazo le devolvía el error crudo de Pydantic (largo, en inglés, con URLs), y no corrigió.
+- **Cambio (uno solo, código):** los errores de formato se traducen a instrucciones cortas en español, por cuenta y por causa. Por ejemplo: "cuenta 1311, causa #1: falta el campo 'descripcion'. Tiene que ser una o dos oraciones que expliquen la causa." Igual para el tipo inválido, la evidencia vacía, los montos no numéricos y el cuadre.
+- **Validación (sin modelo):** tests con el caso real de la iteración 5. 108 tests pasan.
+- **Resultado con el modelo:** *pendiente: se mide en la próxima corrida de E5, E7 y E10.*

@@ -107,3 +107,26 @@ def test_si_queda_residuo_si_llama_al_llm(conn_agente):
     llm = LLMImitaWorkflow()
     informe = investigar(1, llm, conn=conn_agente)
     assert informe.pasos == 1  # sí se lo llamó
+
+
+def test_rechazo_por_formato_dice_que_campo_falta_en_espanol(conn_agente):
+    """Iteración 7: el caso real de la iteración 5 (causa sin 'descripcion')."""
+    from conciliacion.agente import _validar_entrega
+    informe, error = _validar_entrega({"cuentas": [{"cuenta": "1311", "diferencia": -18000, "residuo_no_explicado": 0,
+                                                    "causas": [{"tipo": "otra", "monto": -18000,
+                                                                "evidencia": ["OP-5063"]}]}]},
+                                      1, {"1311": -18000})
+    assert informe is None
+    assert "cuenta 1311, causa #1: falta el campo 'descripcion'" in error
+    assert "oraciones" in error and "Field required" not in error
+
+
+def test_rechazo_por_tipo_invalido_y_cuadre(conn_agente):
+    from conciliacion.agente import _validar_entrega
+    _, error = _validar_entrega({"cuentas": [{"cuenta": "1311", "diferencia": -18000, "residuo_no_explicado": 0,
+                                              "causas": [{"tipo": "reversa", "monto": -18000, "evidencia": ["OP-5063"],
+                                                          "descripcion": "una causa"}]}]}, 1, {"1311": -18000})
+    assert "'reversa' no es válido" in error
+    _, error = _validar_entrega({"cuentas": [{"cuenta": "1311", "diferencia": -18000, "residuo_no_explicado": 0,
+                                              "causas": []}]}, 1, {"1311": -18000})
+    assert "no suman la diferencia" in error
