@@ -294,7 +294,7 @@ function investigacion(){
       <p class="ayuda">Puente de conciliación: cada causa suma o resta hasta llegar a la diferencia. Verde suma, rojo resta, rayado es lo que quedó sin explicar.</p>
       ${i.cuentas.map(c => puente(c)).join("") || '<p class="gris">Sin diferencias.</p>'}</section>
     <section><h3>Agente vs solo SQL vs respuesta esperada</h3>
-      <p class="ayuda">"Solo SQL" son los chequeos conocidos C1–C4, sin IA. En verde lo que coincide con lo esperado.</p>${comparacion(t)}</section>
+      <p class="ayuda">"Solo SQL" son los chequeos conocidos C1–C5, sin IA. En verde lo que coincide con lo esperado.</p>${comparacion(t)}</section>
     <section><h3>Causas informadas y su evidencia</h3>${causas(t)}</section>
     <section><h3>La investigación, paso a paso</h3>
       <p class="ayuda">Cada consulta es de solo lectura. El informe final lo valida el código: si no cuadra o falta evidencia, se rechaza.</p>${pasos(t)}</section>`;

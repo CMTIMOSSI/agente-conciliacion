@@ -51,7 +51,7 @@ def test_cambio_de_estado_sin_cambio_en_la_ventana(conn_agente):
 
 @pytest.mark.parametrize("esc", ["E1", "E2", "E3", "E4", "E6", "E8"])
 def test_la_evidencia_de_los_chequeos_sql_pasa(esc, conn_agente):
-    """Lo que encuentran C1-C4 es evidencia verdadera: el verificador no puede rechazarlo."""
+    """Lo que encuentran C1-C5 es evidencia verdadera: el verificador no puede rechazarlo."""
     escenarios.cargar(esc)
     informe = agente.investigar(1, LLMImitaWorkflow(), conn=conn_agente)
     assert not informe.incompleto

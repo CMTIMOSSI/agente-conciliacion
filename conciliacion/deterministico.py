@@ -1,6 +1,6 @@
 """Capa 1: conciliación determinística.
 
-Lo que tiene regla fija va en SQL: diferencias por cuenta y chequeos conocidos C1-C4.
+Lo que tiene regla fija va en SQL: diferencias por cuenta y chequeos conocidos C1-C5.
 Es más barato, exacto y auditable que un LLM. El modo "solo workflow" de las evals es esto.
 """
 import time
@@ -132,8 +132,7 @@ def c2_duplicados_sin_reversa(conn, cierre_id: int) -> list[dict]:
 def c3_operaciones_sin_asiento(conn, cierre_id: int) -> list[dict]:
     """C3: operaciones del core sin ningún asiento con su referencia.
 
-    Decisión de diseño: verifica que el asiento EXISTA, en cualquier fecha. No controla que
-    la fecha contable sea la correcta. Ese hueco es el que deja pasar la causa no prevista (E11).
+    Verifica que el asiento EXISTA, en cualquier fecha. La fecha contable la controla C5.
     """
     cierre = _cierre(conn, cierre_id)
     conciliables = _cuentas_conciliables(conn)
@@ -211,8 +210,62 @@ def c4_manuales_sin_correlato(conn, cierre_id: int) -> list[dict]:
     return hallazgos
 
 
+def c5_fecha_contable_distinta_de_la_regla(conn, cierre_id: int) -> list[dict]:
+    """C5: asientos de una operación del core cuya fecha contable no es la que fija la regla
+    (manual, página 5: la fecha de la operación; después de las 23:30, la del día siguiente).
+
+    Solo cuenta lo que cruza el límite del período: un asiento que quedó dentro del cierre cuando
+    la regla lo manda afuera, o al revés. El efecto en la diferencia es
+    (líneas realmente en el período - líneas que la regla pondría en el período).
+    Opera solo con operaciones hasta la foto del core; los asientos manuales son de C4.
+    Limitación: la regla usa "día siguiente", no "día hábil siguiente" (igual que el generador).
+    """
+    cierre = _cierre(conn, cierre_id)
+    conciliables = _cuentas_conciliables(conn)
+    filas = conn.execute(
+        """
+        WITH esperado AS (
+            SELECT o.referencia_operacion, o.fecha_hora,
+                   CASE WHEN o.fecha_hora::time > %(corte)s::time
+                        THEN o.fecha_hora::date + 1 ELSE o.fecha_hora::date END AS fecha_esperada
+            FROM operaciones_core o WHERE o.fecha_hora <= %(foto)s
+        )
+        SELECT e.referencia_operacion, e.fecha_hora, e.fecha_esperada, a.nro_asiento,
+               a.fecha_contable, a.origen,
+               ARRAY_AGG(a.cuenta) AS cuentas, ARRAY_AGG(a.debe - a.haber) AS netos
+        FROM esperado e
+        JOIN asientos_mayor a ON a.referencia_operacion = e.referencia_operacion
+        WHERE a.origen <> 'manual' AND a.fecha_contable <> e.fecha_esperada
+          AND ((a.fecha_contable <= %(fecha)s) <> (e.fecha_esperada <= %(fecha)s))
+        GROUP BY e.referencia_operacion, e.fecha_hora, e.fecha_esperada, a.nro_asiento,
+                 a.fecha_contable, a.origen
+        ORDER BY e.fecha_hora, a.nro_asiento
+        """,
+        {"corte": cierre["hora_corte_mayor"], "foto": cierre["hora_foto_core"],
+         "fecha": cierre["fecha"]},
+    ).fetchall()
+    hallazgos = []
+    for f in filas:
+        # +1 si el asiento está dentro del período y la regla lo manda afuera; -1 al revés.
+        signo = 1 if f["fecha_contable"] <= cierre["fecha"] else -1
+        efecto = defaultdict(float)
+        for cuenta, neto in zip(f["cuentas"], f["netos"]):
+            if cuenta in conciliables:
+                efecto[cuenta] += signo * float(neto)
+        hallazgos.append({
+            "chequeo": "C5", "tipo": "otra",
+            "descripcion": (f"Operación {f['referencia_operacion']} del {f['fecha_hora']:%d/%m %H:%M}: "
+                            f"asiento {f['nro_asiento']} ({f['origen']}) con fecha contable "
+                            f"{f['fecha_contable']:%d/%m}; la regla del manual (página 5) da {f['fecha_esperada']:%d/%m}"),
+            "evidencia": [f["referencia_operacion"], f"asiento {f['nro_asiento']}"],
+            "efecto": dict(efecto),
+        })
+    return hallazgos
+
+
 CHEQUEOS = [c1_cambios_estado_en_cierre, c2_duplicados_sin_reversa,
-            c3_operaciones_sin_asiento, c4_manuales_sin_correlato]
+            c3_operaciones_sin_asiento, c4_manuales_sin_correlato,
+            c5_fecha_contable_distinta_de_la_regla]
 
 
 def correr_chequeos(conn, cierre_id: int) -> list[dict]:
@@ -239,5 +292,5 @@ def informe_workflow(conn, cierre_id: int) -> InformeCierre:
             residuo_no_explicado=round(d["diferencia"] - explicado, 2)))
     return InformeCierre(
         cierre_id=cierre_id, modo="workflow", cuentas=cuentas,
-        resumen="Sin diferencias." if not cuentas else "Explicado con los chequeos C1-C4.",
+        resumen="Sin diferencias." if not cuentas else "Explicado con los chequeos C1-C5.",
         latencia_s=round(time.perf_counter() - inicio, 3))

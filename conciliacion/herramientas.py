@@ -24,7 +24,7 @@ DEFINICIONES = [
     {
         "name": "obtener_diferencias",
         "description": ("Devuelve la diferencia por cuenta conciliable (saldo del mayor menos saldo del core) "
-                        "y los hallazgos de los chequeos automáticos C1-C4, con su efecto estimado por cuenta. "
+                        "y los hallazgos de los chequeos automáticos C1-C5, con su efecto estimado por cuenta. "
                         "Los hallazgos son pistas: verificalos antes de informarlos."),
         "input_schema": {"type": "object", "properties": {"cierre_id": {"type": "integer"}},
                          "required": ["cierre_id"]},

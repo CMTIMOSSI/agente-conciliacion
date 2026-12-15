@@ -45,12 +45,12 @@ Detalle de todos los guardrails, etapa por etapa: [docs/04](docs/04-como-funcion
 
 ## Evaluación
 
-11 escenarios con respuesta conocida, incluidos casos trampa y una **causa que ningún chequeo prevé** (E11). Cada escenario del agente corre 3 veces. El acierto es estricto: tipo, cuenta y monto correctos, sin causas de más y con el residuo esperado.
+11 escenarios con respuesta conocida, incluidos casos trampa y una causa de fecha contable (E11) que se agregó como chequeo C5 después de que el agente local no lograra encontrarla (ver [docs/08](docs/08-iteraciones.md)). Cada escenario del agente corre 3 veces. El acierto es estricto: tipo, cuenta y monto correctos, sin causas de más y con el residuo esperado.
 
 | | Solo SQL | Con agente (`qwen2.5:7b` local) |
 |---|---|---|
-| Escenarios resueltos | **8/11** | *pendiente de la corrida real* |
-| Falla en | E5 parametría · E7 combinada · E11 no prevista | |
+| Escenarios resueltos | **9/11** | *pendiente de la corrida real* |
+| Falla en | E5 parametría · E7 combinada | |
 
 Resultados completos: [evals/](evals/). Límite declarado: 11 escenarios sirven para encontrar patrones de falla, no para afirmar un porcentaje de precisión.
 
@@ -118,4 +118,4 @@ trazas/         registro de cada investigación
 - Datos sintéticos: un producto, una moneda, sin intereses. El mundo real es más sucio.
 - El manual sintético tiene 10 páginas: el RAG demuestra la técnica, pero su valor real aparece con manuales largos.
 - Los tests prueban la mecánica con un modelo simulado. La calidad del razonamiento solo la miden las evals con el modelo real.
-- El chequeo C3 verifica que el asiento exista, no su fecha contable. Es deliberado: es el hueco que prueba E11.
+- El chequeo C3 verifica que el asiento exista; la fecha contable la controla C5, que se agregó en la iteración 5. Con eso E11 ya no prueba que el agente investigue una causa que nadie programó: ese caso quedó sin escenario. C5 usa "día siguiente", no "día hábil siguiente".

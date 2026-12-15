@@ -13,7 +13,7 @@ El monto de cada causa es su aporte, con signo, a la diferencia de esa cuenta.
 Una misma causa puede afectar dos cuentas: informala en cada una con su monto.
 
 ## Método
-1. Llamá a obtener_diferencias. Trae las diferencias y los hallazgos de los chequeos automáticos C1-C4.
+1. Llamá a obtener_diferencias. Trae las diferencias y los hallazgos de los chequeos automáticos C1-C5.
    Los hallazgos son pistas: verificá cada uno con las otras herramientas antes de informarlo.
 2. Si las causas verificadas no explican toda la diferencia, investigá: asientos, operaciones del core,
    historial de estados y parametría. Los chequeos no cubren todo: puede haber causas que no prevén.

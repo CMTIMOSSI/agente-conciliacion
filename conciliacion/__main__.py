@@ -172,7 +172,7 @@ def _demo(escenario: str, proveedor: str | None, modelo: str | None) -> None:
     print("\n1) Conciliación (SQL): mayor − core por cuenta")
     for d in difs:
         print(f"   {d['cuenta']} {d['nombre']:<42} {d['diferencia']:>14,.2f}")
-    print("\n2) Chequeos conocidos C1–C4 (SQL, sin IA)")
+    print("\n2) Chequeos conocidos C1–C5 (SQL, sin IA)")
     for c in workflow.cuentas:
         print(f"   {c.cuenta}: explican {sum(x.monto for x in c.causas):,.2f} — sin explicar {c.residuo_no_explicado:,.2f}")
     if not workflow.cuentas:
