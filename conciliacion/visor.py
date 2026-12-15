@@ -286,6 +286,7 @@ function investigacion(){
       <div><strong>${esc(t.modelo)}</strong>modelo</div>
       <div><strong>${i.pasos}</strong>consultas a herramientas</div>
       <div><strong>${i.latencia_s}s</strong>duración</div>
+      <div><strong>${fmt((i.tokens_entrada||0)+(i.tokens_salida||0))}</strong>tokens</div>
       <div><strong>USD ${i.costo_usd}</strong>costo</div>
       <div><strong>${i.ajustes_propuestos.length}</strong>ajustes en borrador</div>
       ${lista_t.length>1 ? `<div><label>Corrida<br><select id="sel">${lista_t.map((x,k)=>`<option value="${k}" ${k===indice?"selected":""}>${esc(x.modelo)} · ${esc(x.fecha.replace("T"," "))} · ${x.origen}</option>`).join("")}</select></label></div>` : ""}
@@ -313,7 +314,7 @@ function evals(){
     <p class="bajada">Los mismos ${Object.keys(DATOS.escenarios).length} escenarios, con respuesta conocida, resueltos solo con SQL y con el agente. Un escenario cuenta como resuelto si acierta en todas sus corridas.</p>
     <div class="tabla"><table class="matriz"><thead><tr><th>Escenario</th>${columnas.map(c=>`<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>
     ${Object.entries(DATOS.escenarios).map(([e,d]) => `<tr><td><b>${e}</b> ${esc(d)}</td>${columnas.map(c => { const f = celdas[e+"|"+c];
-      return !f ? '<td class="celda gris">—</td>' : `<td class="celda ${f.aciertos===f.corridas?"ok":f.aciertos?"":"mal"}">${f.aciertos}/${f.corridas}${f.modo==="hibrido"?`<br><small class="gris">${f.pasos.toFixed(1)} pasos · ${f.latencia_s.toFixed(0)}s</small>`:""}</td>`; }).join("")}</tr>`).join("")}
+      return !f ? '<td class="celda gris">—</td>' : `<td class="celda ${f.aciertos===f.corridas?"ok":f.aciertos?"":"mal"}">${f.aciertos}/${f.corridas}${f.modo==="hibrido"?`<br><small class="gris">${(f.pasos||(f.tokens_entrada||0))?`${f.pasos.toFixed(1)} pasos · ${fmt((f.tokens_entrada||0)+(f.tokens_salida||0))} tokens · ${f.latencia_s.toFixed(0)}s`:"sin modelo"}</small>`:""}</td>`; }).join("")}</tr>`).join("")}
     <tr><td><b>Resueltos</b></td>${columnas.map(c=>`<td class="celda">${resueltos(c)}/${Object.keys(DATOS.escenarios).length}</td>`).join("")}</tr></tbody></table></div>
     <p class="ayuda" style="margin-top:16px">${Object.keys(DATOS.escenarios).length} escenarios sirven para encontrar patrones de falla, no para afirmar un porcentaje de precisión.</p>`;
 }

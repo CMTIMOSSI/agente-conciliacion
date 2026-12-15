@@ -190,7 +190,9 @@ def _demo(escenario: str, proveedor: str | None, modelo: str | None) -> None:
             print(f"       evidencia: {', '.join(causa.evidencia)}")
         print(f"     • residuo no explicado: {c.residuo_no_explicado:,.2f}")
     print(f"   Ajustes en borrador: {', '.join(informe.ajustes_propuestos) or 'ninguno'}")
-    print(f"   Pasos {informe.pasos} · {informe.latencia_s}s · USD {informe.costo_usd}")
+    print(f"   Tiempo {informe.latencia_s}s · pasos {informe.pasos} · tokens {informe.tokens_entrada:,} de entrada "
+          f"y {informe.tokens_salida:,} de salida · USD {informe.costo_usd}"
+          f"{' · corte: ' + informe.corte if informe.corte else ''}")
     with conectar_admin() as adm:
         esp = evals.esperados(adm, escenario)
     puntaje = evals.puntuar(informe, esp)

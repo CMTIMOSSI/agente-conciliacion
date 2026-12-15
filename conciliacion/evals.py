@@ -58,7 +58,8 @@ def _una_corrida(esc: str, modo: str, llm, verbose: bool, id_corrida: str) -> di
         workflow = deterministico.informe_workflow(conn, 1)
     if modo == "workflow":
         p = puntuar(workflow, esp)
-        return {**p, "pasos": 0, "costo": 0.0, "latencia": workflow.latencia_s, "error": None}
+        return {**p, "pasos": 0, "costo": 0.0, "latencia": workflow.latencia_s, "error": None,
+                "tokens_entrada": 0, "tokens_salida": 0}
     pasos_traza = []
     informe = agente.investigar(1, llm, verbose=verbose, traza=pasos_traza)
     p = puntuar(informe, esp)
@@ -66,11 +67,12 @@ def _una_corrida(esc: str, modo: str, llm, verbose: bool, id_corrida: str) -> di
         esc, escenarios.DESCRIPCIONES[esc], f"{llm.nombre}/{llm.modelo}", difs,
         pasos_traza, informe, workflow, esp, p, origen="evals"), subcarpeta=id_corrida)
     return {**p, "pasos": informe.pasos, "costo": informe.costo_usd, "latencia": informe.latencia_s,
-            "error": None}
+            "error": None, "tokens_entrada": informe.tokens_entrada, "tokens_salida": informe.tokens_salida}
 
 
 def _resumir(esc: str, modo: str, corridas: list[dict]) -> dict:
-    validas = [c for c in corridas if c["error"] is None] or [{"pasos": 0, "costo": 0, "latencia": 0}]
+    validas = [c for c in corridas if c["error"] is None] or [
+        {"pasos": 0, "costo": 0, "latencia": 0, "tokens_entrada": 0, "tokens_salida": 0}]
     return {
         "escenario": esc, "descripcion": escenarios.DESCRIPCIONES[esc], "modo": modo,
         "aciertos": sum(bool(c.get("acierto")) for c in corridas), "corridas": len(corridas),
@@ -79,6 +81,9 @@ def _resumir(esc: str, modo: str, corridas: list[dict]) -> dict:
         "pasos": statistics.mean(c["pasos"] for c in validas),
         "costo_usd": statistics.mean(c["costo"] for c in validas),
         "latencia_s": statistics.mean(c["latencia"] for c in validas),
+        # Créditos consumidos: con un modelo local el costo en USD es 0, pero los tokens miden el uso igual.
+        "tokens_entrada": statistics.mean(c.get("tokens_entrada", 0) for c in validas),
+        "tokens_salida": statistics.mean(c.get("tokens_salida", 0) for c in validas),
     }
 
 
@@ -111,7 +116,7 @@ def correr(modos=("workflow", "hibrido"), escenarios_a_correr=None, repeticiones
                 c = _una_corrida(esc, modo, llm, verbose, id_corrida)
             except Exception as e:  # una corrida rota no tira abajo la noche entera
                 c = {"acierto": False, "falsos_culpables": 0, "pasos": 0, "costo": 0, "latencia": 0,
-                     "error": f"{type(e).__name__}: {e}"}
+                     "tokens_entrada": 0, "tokens_salida": 0, "error": f"{type(e).__name__}: {e}"}
                 if verbose:
                     traceback.print_exc()
             corridas.append(c)
@@ -132,20 +137,27 @@ def correr(modos=("workflow", "hibrido"), escenarios_a_correr=None, repeticiones
 def tabla_markdown(filas: list[dict], titulo: str = "") -> str:
     lineas = [f"# Resultados de evals{(' — ' + titulo) if titulo else ''}",
               f"_Generado: {datetime.now():%Y-%m-%d %H:%M}_", "",
-              "| Esc. | Descripción | Modo | Aciertos | Falsos culpables | Errores | Pasos | Costo USD | Latencia s |",
-              "|---|---|---|---|---|---|---|---|---|"]
+              "Tiempo, validaciones, costo y créditos consumidos, por escenario (promedio de las corridas).", "",
+              "| Esc. | Descripción | Modo | Aciertos | Falsos culpables | Errores | ¿Usó el modelo? | Pasos "
+              "| Tokens entrada | Tokens salida | Costo USD | Latencia s |",
+              "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for f in filas:
+        tin, tout = f.get("tokens_entrada", 0), f.get("tokens_salida", 0)
+        uso = "sí" if (tin or tout or f["pasos"]) else "no"
         lineas.append(
             f"| {f['escenario']} | {f['descripcion']} | {f['modo']} | {f['aciertos']}/{f['corridas']} | "
-            f"{f['falsos_culpables']} | {f.get('errores', 0)} | {f['pasos']:.1f} | {f['costo_usd']:.4f} | "
-            f"{f['latencia_s']:.1f} |")
-    lineas += ["", "## Totales por modo", "", "| Modo | Escenarios resueltos (todas las corridas) | Costo total USD |",
-               "|---|---|---|"]
+            f"{f['falsos_culpables']} | {f.get('errores', 0)} | {uso} | {f['pasos']:.1f} | {tin:,.0f} | {tout:,.0f} | "
+            f"{f['costo_usd']:.4f} | {f['latencia_s']:.1f} |")
+    lineas += ["", "## Totales por modo", "",
+               "| Modo | Escenarios resueltos (todas las corridas) | Tokens totales | Costo total USD | Tiempo total s |",
+               "|---|---|---|---|---|"]
     for modo in sorted({f["modo"] for f in filas}):
         del_modo = [f for f in filas if f["modo"] == modo]
         resueltos = sum(f["aciertos"] == f["corridas"] for f in del_modo)
         costo = sum(f["costo_usd"] * f["corridas"] for f in del_modo)
-        lineas.append(f"| {modo} | {resueltos}/{len(del_modo)} | {costo:.4f} |")
+        tokens = sum((f.get("tokens_entrada", 0) + f.get("tokens_salida", 0)) * f["corridas"] for f in del_modo)
+        tiempo = sum(f["latencia_s"] * f["corridas"] for f in del_modo)
+        lineas.append(f"| {modo} | {resueltos}/{len(del_modo)} | {tokens:,.0f} | {costo:.4f} | {tiempo:,.0f} |")
     lineas += ["", f"_Límite: {len({f['escenario'] for f in filas})} escenarios sirven para encontrar patrones de falla, "
                "no para afirmar un porcentaje de precisión._"]
     return "\n".join(lineas)
