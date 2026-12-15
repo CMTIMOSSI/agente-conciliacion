@@ -77,7 +77,14 @@
 - **Por qué:** en contabilidad, la responsabilidad no se delega. El agente acelera la investigación; la decisión sigue siendo humana.
 - **Alternativa válida:** autoaprobar ajustes chicos bajo un umbral. Es razonable cuando haya historial de aciertos medido, no antes.
 
-## D11. Visor estático para la demo
+## D11. Presupuesto en cada nivel: llamada, investigación y corrida
+
+- **Decisión:** topes de tokens de salida por llamada; de pasos, tokens, tiempo y dólares por investigación; y de dólares por corrida de evals. Todos configurables y con test.
+- **Por qué:** un agente es un loop que llama a un servicio que cobra por uso. Sin topes, un modelo trabado o en bucle gasta sin límite. Se aprendió en la primera corrida real: sin tope de salida, una sola llamada superó los 15 minutos.
+- **Alternativas válidas:** límites del proveedor (cuotas de la cuenta de la API), útiles como última red, pero cortan todo y no permiten entregar lo verificado. También un *gateway* de LLM (LiteLLM, Portkey) con presupuesto por equipo: es lo correcto con varios agentes en producción.
+- **Costo:** si un tope es muy bajo, corta investigaciones válidas. Por eso, al cortar, el informe dice qué tope se agotó.
+
+## D12. Visor estático para la demo
 
 - **Decisión:** un HTML autocontenido, generado a partir de las trazas, publicable en GitHub Pages.
 - **Por qué:** una demo en vivo con un modelo local tarda minutos y puede fallar. El visor muestra corridas reales, funciona sin internet y se abre desde el celular.

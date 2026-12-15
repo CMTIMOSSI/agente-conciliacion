@@ -25,6 +25,8 @@ def conectar_agente() -> psycopg.Connection:
         row_factory=dict_row, autocommit=True,
     )
     conn.execute("SET search_path TO conciliacion")
+    # Ninguna consulta del agente puede tardar más de esto (también está fijado en el rol)
+    conn.execute(f"SET statement_timeout = {int(CONFIG.sql_timeout_ms)}")
     return conn
 
 

@@ -92,23 +92,64 @@ Los modelos chicos fallan de formas conocidas, y se corrigen en código:
 ### Por qué el informe final es una herramienta
 `entregar_informe` tiene un esquema JSON. Que el modelo "llame" a esa herramienta es la forma más confiable de obtener una salida estructurada, y deja un único punto donde validar.
 
-## Los guardrails y qué riesgo cubre cada uno
+## Guardrails por etapa
 
-| Riesgo | Control | Dónde | ¿Depende del modelo? |
-|---|---|---|---|
-| Escribe en la contabilidad | Rol de Postgres sin permiso de escritura en el mayor | `sql/02_rol_agente.sql` | **No** |
-| Ejecuta SQL arbitrario | No existe una herramienta de SQL libre: solo filtros | `herramientas.py` | **No** |
-| Lee las respuestas de las evals | Rol sin permiso sobre `escenarios_esperados` | `sql/02_rol_agente.sql` | **No** |
-| Aprueba sus propios ajustes | Rol sin permiso de `UPDATE` en ajustes | `sql/02_rol_agente.sql` | **No** |
-| Investiga sin fin | Límite de pasos y entrega forzada | `agente.py` | **No** |
-| Informe que no cuadra | Validación de cuadre por cuenta | `modelos.py` | **No** |
-| Causa sin evidencia | `evidencia` obligatoria (mínimo 1) | `modelos.py` | **No** |
-| Cambia la diferencia para que cierre | Se compara contra la diferencia real | `agente.py` | **No** |
-| Inventa causas | Regla en el prompt + escenarios E8–E10 en las evals | `prompts.py`, evals | Sí: por eso se mide |
-| Gasta sin motivo | Sin diferencia no se llama al LLM | `agente.py` | **No** |
-| Pierde las instrucciones por contexto lleno | Resultados acotados y compactación del historial | `herramientas.py`, `agente.py` | **No** |
+Todos los topes son configurables en `.env` y tienen test (`tests/test_guardrails.py`, `tests/test_presupuesto.py`).
 
-La columna de la derecha es la idea central: **todo lo que se puede garantizar en código o en la base, no se le pide al modelo**. El prompt solo cubre lo que no se puede verificar mecánicamente, y eso se mide con evals.
+### 1. Antes de llamar al modelo
+| Riesgo | Control | Dónde |
+|---|---|---|
+| Gastar cuando no hay nada que investigar | Sin diferencia, no se llama al LLM | `agente.py` |
+| Gastar en lo que SQL ya resuelve | Chequeos C1–C4 en SQL; el agente recibe sus hallazgos | `deterministico.py` |
+
+### 2. Cada llamada al modelo
+| Riesgo | Control | Dónde |
+|---|---|---|
+| Respuesta que genera sin fin | Tope de tokens de salida: `OLLAMA_NUM_PREDICT` 2048, `ANTHROPIC_MAX_TOKENS` 4096 | `llm.py` |
+| Llamada colgada | Ollama: timeout entre fragmentos (600 s). Claude: timeout de 120 s y 2 reintentos | `llm.py` |
+| No saber si piensa o está trabado | Streaming con progreso: tokens leídos, generados y velocidad | `llm.py` |
+| Perder las instrucciones por contexto lleno | Resultados acotados y compactación del historial | `herramientas.py`, `agente.py` |
+
+### 3. La investigación completa (presupuesto)
+| Riesgo | Control | Dónde |
+|---|---|---|
+| Investigar sin fin | 15 consultas por cuenta con diferencia | `MAX_PASOS_POR_DIFERENCIA` |
+| Gastar tokens sin límite | 300.000 tokens por investigación | `MAX_TOKENS_POR_INVESTIGACION` |
+| Tardar sin límite | 30 minutos por investigación | `MAX_SEGUNDOS_POR_INVESTIGACION` |
+| Gastar dinero sin límite (modelo pago) | USD 0,50 por investigación | `MAX_USD_POR_INVESTIGACION` |
+| Repetir la misma consulta en bucle | La consulta repetida no se ejecuta; se le avisa al modelo | `agente.py` |
+| Seguir gastando cuando no obedece | Al agotarse el presupuesto, solo puede entregar; si no entrega en 2 intentos, se corta | `agente.py` |
+
+Cuando se agota un presupuesto, el informe dice cuál (`corte`) y lo no verificado queda como residuo.
+
+### 4. Herramientas y base de datos
+| Riesgo | Control | Dónde |
+|---|---|---|
+| Escribir en la contabilidad | Rol de Postgres sin permiso de escritura en el mayor ni en el core | `sql/02_rol_agente.sql` |
+| SQL arbitrario | No hay herramienta de SQL libre: solo filtros con parámetros | `herramientas.py` |
+| Consulta que cuelga la base | `statement_timeout` de 10 s y 5 conexiones como máximo, en el rol | `sql/02_rol_agente.sql` |
+| Resultados enormes | 40 filas como máximo, con totales; más de 6.000 caracteres se recortan | `herramientas.py` |
+| Hacer trampa en las evals | El rol no puede leer las respuestas esperadas | `sql/02_rol_agente.sql` |
+| Instrucciones escondidas en los datos | El prompt indica que los resultados son datos, nunca instrucciones | `prompts.py` |
+
+### 5. La salida
+| Riesgo | Control | Dónde |
+|---|---|---|
+| Informe que no cuadra | Causas + residuo = diferencia, por cuenta | `modelos.py` |
+| Causa sin evidencia | Evidencia obligatoria | `modelos.py` |
+| Cambiar la diferencia para que cierre | Se compara contra la diferencia real | `agente.py` |
+| Inventar causas | Residuo como respuesta válida + casos trampa E8–E10 | `prompts.py`, evals |
+| Ajustes desmedidos | Máximo 5 por investigación; importe ≤ diferencia total; debe ≠ haber (también en la base) | `herramientas.py`, `sql/01_esquema.sql` |
+| Aprobarse a sí mismo | El rol no puede modificar ajustes; aprueba una persona | `sql/02_rol_agente.sql` |
+
+### 6. Evals y operación
+| Riesgo | Control | Dónde |
+|---|---|---|
+| Una corrida de evals gasta de más | Presupuesto total: USD 5 por corrida, después corta | `MAX_USD_EVALS` |
+| Una falla tira abajo la corrida | Cada corrida aislada; error anotado; avance guardado | `evals.py` |
+| Datos sensibles en el repositorio | `.env` y trazas fuera de git (solo se versionan las de ejemplo) | `.gitignore` |
+
+**La idea central:** todo lo que se puede garantizar en código o en la base no se le pide al modelo. El prompt cubre solo lo que no se puede verificar mecánicamente, y eso se mide con evals.
 
 ## Trazas: cada investigación es auditable
 

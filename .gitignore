@@ -3,5 +3,7 @@
 __pycache__/
 *.pyc
 .pytest_cache/
-# Trazas de corridas: se versionan solo las de ejemplo y las de evals publicadas a propósito
-trazas/demo_*
+# Trazas: pueden contener datos. Solo se versionan las de ejemplo (sintéticas).
+# Para publicar una corrida real a propósito: git add -f trazas/<carpeta>
+trazas/*
+!trazas/ejemplos/

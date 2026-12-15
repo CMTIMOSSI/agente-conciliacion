@@ -46,6 +46,7 @@
 | 4.2 | Límite de pasos | Al agotarse, el agente solo puede entregar el informe | `tests/test_agente.py` | ✅ |
 | 4.3 | Aprobación humana | Comando para aprobar o rechazar; nunca contabiliza | `python -m conciliacion ajustes` | ✅ |
 | 4.4 | Traza de cada investigación | Cada decisión, consulta y resultado queda registrado | `trazas/` | ✅ |
+| 4.6 | Presupuestos y límites de gasto | Topes por llamada, por investigación y por corrida; bucles; ajustes acotados; timeout de SQL | `tests/test_presupuesto.py` | ✅ |
 | 4.5 | Visor para la demo | HTML autocontenido, publicable en GitHub Pages, usable en el celular | `tests/test_visor.py` | ✅ |
 
 ## Próximo (después de la corrida real)

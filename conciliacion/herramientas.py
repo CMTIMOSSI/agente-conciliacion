@@ -141,6 +141,7 @@ class Contexto:
     conn: object
     cierre_id: int
     ajustes: list = field(default_factory=list)
+    tope_importe: float = float("inf")  # ningún ajuste puede superar la diferencia total
 
 
 def obtener_diferencias(ctx: Contexto, cierre_id: int) -> dict:
@@ -235,6 +236,14 @@ def buscar_en_manual(ctx: Contexto, pregunta: str) -> dict:
 
 
 def proponer_ajuste(ctx: Contexto, causa, cuenta_debe, cuenta_haber, importe, evidencia) -> dict:
+    # Guardrails del único punto de escritura: cantidad, importe y forma del asiento.
+    if len(ctx.ajustes) >= CONFIG.max_ajustes_por_investigacion:
+        return {"error": f"Máximo {CONFIG.max_ajustes_por_investigacion} ajustes por investigación."}
+    if importe > ctx.tope_importe + 0.01:
+        return {"error": f"El importe {importe:,.2f} supera la diferencia total investigada "
+                         f"({ctx.tope_importe:,.2f}). Revisá el monto."}
+    if cuenta_debe == cuenta_haber:
+        return {"error": "La cuenta del debe y la del haber no pueden ser la misma."}
     n = ctx.conn.execute("SELECT COUNT(*) AS n FROM ajustes_propuestos").fetchone()["n"] + 1
     codigo = f"AJ-{ctx.cierre_id}-{n:03d}"
     ctx.conn.execute(
@@ -306,7 +315,7 @@ def ejecutar(ctx: Contexto, nombre: str, argumentos: dict) -> tuple[str, bool]:
         resultado = funcion(ctx, **argumentos)
         if avisos:
             resultado = {"avisos": avisos, **resultado}
-        return _recortar(_json(resultado)), False
+        return _recortar(_json(resultado)), "error" in resultado
     except TypeError as e:
         return _json({"error": f"Parámetros inválidos para {nombre}: {e}"}), True
     except Exception as e:  # el error vuelve al modelo para que corrija

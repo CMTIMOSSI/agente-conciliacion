@@ -50,3 +50,4 @@ class InformeCierre(BaseModel):
     costo_usd: float = 0.0
     latencia_s: float = 0.0
     incompleto: bool = False
+    corte: str | None = None  # qué presupuesto se agotó, si alguno

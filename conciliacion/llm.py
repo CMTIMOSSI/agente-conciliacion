@@ -52,7 +52,8 @@ class ClaudeLLM(LLM):
 
     def __init__(self, modelo: str | None = None):
         import anthropic
-        self.cliente = anthropic.Anthropic()  # lee ANTHROPIC_API_KEY
+        # timeout y reintentos explícitos: sin esto, una llamada colgada espera minutos
+        self.cliente = anthropic.Anthropic(timeout=CONFIG.anthropic_timeout_s, max_retries=2)
         self.modelo = modelo or CONFIG.anthropic_modelo
 
     @staticmethod
@@ -76,7 +77,7 @@ class ClaudeLLM(LLM):
 
     def responder(self, sistema, mensajes, herramientas, forzar=None):
         resp = self.cliente.messages.create(
-            model=self.modelo, max_tokens=4096, system=sistema,
+            model=self.modelo, max_tokens=CONFIG.anthropic_max_tokens, system=sistema,
             messages=self._mensajes(mensajes), tools=herramientas,
             tool_choice={"type": "tool", "name": forzar} if forzar else {"type": "auto"},
         )

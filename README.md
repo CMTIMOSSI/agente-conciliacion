@@ -36,8 +36,11 @@ El loop del agente está escrito a mano, sin framework, para que se entienda: [c
 | Escribe en la contabilidad | Rol de Postgres de solo lectura | No |
 | SQL arbitrario | No hay herramienta de SQL libre, solo filtros | No |
 | Informe que no cuadra o sin evidencia | Validación en código; si falla, el modelo corrige | No |
-| Investiga sin fin | Presupuesto de pasos | No |
+| Investiga o gasta sin fin | Topes por llamada (tokens de salida, timeout), por investigación (pasos, tokens, tiempo, USD) y por corrida de evals (USD); bucles detectados | No |
+| Consulta que cuelga la base | `statement_timeout` en el rol del agente | No |
 | Inventa causas | Residuo como respuesta válida + casos trampa en las evals | Se mide |
+
+Detalle de todos los guardrails, etapa por etapa: [docs/04](docs/04-como-funciona-el-agente.md#guardrails-por-etapa).
 
 ## Evaluación
 
@@ -65,7 +68,7 @@ ollama pull qwen2.5:7b
 
 python -m conciliacion esquema      # crea el esquema y el rol del agente
 python -m conciliacion datos        # genera y verifica los 11 escenarios
-python -m pytest -q                 # 63 tests: usan Postgres, no el modelo (recrean el esquema)
+python -m pytest -q                 # 75 tests: usan Postgres, no el modelo (recrean el esquema)
 python -m conciliacion verificar    # base, Ollama, modelo y manual: todo responde
 ```
 
@@ -102,7 +105,7 @@ GitHub → Settings → Pages → *Deploy from a branch* → `main` y carpeta `/
 conciliacion/   escenarios · deterministico (SQL) · herramientas · manual (RAG) · prompts
                 agente (el loop) · llm (Ollama / Claude) · evals · analisis · trazas · visor
 sql/            esquema y rol de solo lectura
-tests/          63 tests: datos, chequeos, herramientas, loop, guardrails, evals, visor, CLI
+tests/          75 tests: datos, chequeos, herramientas, loop, guardrails, evals, visor, CLI
 docs/           documentación, manual (md y PDF) y demo (visor)
 evals/          resultados por modelo y análisis de errores
 trazas/         registro de cada investigación

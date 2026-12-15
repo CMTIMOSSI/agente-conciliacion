@@ -96,10 +96,17 @@ def correr(modos=("workflow", "hibrido"), escenarios_a_correr=None, repeticiones
     id_corrida = f"evals_{datetime.now():%Y%m%d-%H%M}"
     plan = [(e, m, 1 if m == "workflow" else repeticiones) for e in escenarios_a_correr for m in modos]
     total = sum(r for _, m, r in plan if m == "hibrido") or 1
-    hechas, inicio, filas = 0, time.perf_counter(), []
+    hechas, inicio, filas, gastado = 0, time.perf_counter(), [], 0.0
     for esc, modo, reps in plan:
         corridas = []
         for i in range(reps):
+            # Guardrail: presupuesto total de la corrida de evals (importa con modelos pagos)
+            if gastado >= CONFIG.max_usd_evals:
+                print(f"⛔ Presupuesto de evals agotado (USD {gastado:.2f} ≥ {CONFIG.max_usd_evals}). "
+                      "Se cortan las corridas restantes. Subí MAX_USD_EVALS en .env si corresponde.")
+                if corridas:
+                    filas.append(_resumir(esc, modo, corridas))
+                return filas
             try:
                 c = _una_corrida(esc, modo, llm, verbose, id_corrida)
             except Exception as e:  # una corrida rota no tira abajo la noche entera
@@ -108,6 +115,7 @@ def correr(modos=("workflow", "hibrido"), escenarios_a_correr=None, repeticiones
                 if verbose:
                     traceback.print_exc()
             corridas.append(c)
+            gastado += c.get("costo") or 0
             if modo == "hibrido":
                 hechas += 1
                 transcurrido = time.perf_counter() - inicio

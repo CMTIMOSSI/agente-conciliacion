@@ -97,11 +97,12 @@ CREATE TABLE ajustes_propuestos (
     cuenta_debe  TEXT NOT NULL REFERENCES cuentas(cuenta),
     cuenta_haber TEXT NOT NULL REFERENCES cuentas(cuenta),
     importe      NUMERIC(14,2) NOT NULL CHECK (importe > 0),
-    evidencia    TEXT NOT NULL,
+    evidencia    TEXT NOT NULL CHECK (length(evidencia) >= 10),
     estado       TEXT NOT NULL DEFAULT 'borrador' CHECK (estado IN ('borrador','aprobado','rechazado')),
     creado_en    TIMESTAMP NOT NULL DEFAULT now(),
     resuelto_por TEXT,
-    resuelto_en  TIMESTAMP
+    resuelto_en  TIMESTAMP,
+    CHECK (cuenta_debe <> cuenta_haber)
 );
 
 -- Qué escenario está cargado

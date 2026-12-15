@@ -16,6 +16,7 @@ El código, no el modelo, decide:
 - cuándo se termina el presupuesto de pasos,
 - si el informe es aceptable.
 """
+import json
 import time
 
 from pydantic import ValidationError
@@ -31,6 +32,19 @@ MAX_ENTREGAS_RECHAZADAS = 3
 MAX_RESPUESTAS_SIN_HERRAMIENTA = 2
 RESULTADOS_COMPLETOS = 4      # los últimos N resultados van completos
 CHARS_RESULTADO_VIEJO = 600   # los anteriores, recortados
+
+
+def _presupuesto_agotado(pasos: int, max_pasos: int, tokens: int, inicio: float, costo: float) -> str | None:
+    """Los cuatro topes de una investigación. Devuelve el motivo del corte, o None."""
+    if pasos >= max_pasos:
+        return f"límite de pasos ({max_pasos})"
+    if tokens >= CONFIG.max_tokens_por_investigacion:
+        return f"límite de tokens ({CONFIG.max_tokens_por_investigacion:,})"
+    if time.perf_counter() - inicio >= CONFIG.max_segundos_por_investigacion:
+        return f"límite de tiempo ({CONFIG.max_segundos_por_investigacion} s)"
+    if costo >= CONFIG.max_usd_por_investigacion:
+        return f"límite de costo (USD {CONFIG.max_usd_por_investigacion})"
+    return None
 
 
 def compactar(mensajes: list[dict]) -> list[dict]:
@@ -97,16 +111,24 @@ def investigar(cierre_id: int, llm: LLM, conn=None, verbose: bool = False,
 
         difs_reales = {d["cuenta"]: d["diferencia"] for d in difs}
         max_pasos = (max_pasos_por_diferencia or CONFIG.max_pasos_por_diferencia) * len(difs)
-        ctx = herramientas.Contexto(conn=conn, cierre_id=cierre_id)
+        ctx = herramientas.Contexto(conn=conn, cierre_id=cierre_id,
+                                    tope_importe=sum(abs(d) for d in difs_reales.values()))
         mensajes = [{"rol": "usuario", "texto": pedido_inicial(cierre_id, difs, max_pasos)}]
         entregar = [h for h in herramientas.DEFINICIONES if h["name"] == "entregar_informe"]
 
-        pasos = rechazos = sin_herramienta = tokens_in = tokens_out = 0
-        informe = None
+        pasos = rechazos = sin_herramienta = tokens_in = tokens_out = forzadas = 0
+        informe, corte, consultas_hechas = None, None, {}
 
         while informe is None:
-            # Guardrail 2: presupuesto agotado → solo puede entregar.
-            agotado = pasos >= max_pasos
+            # Guardrail 2: presupuesto agotado (pasos, tokens, tiempo o dinero) → solo puede entregar.
+            motivo = _presupuesto_agotado(pasos, max_pasos, tokens_in + tokens_out, inicio,
+                                          llm.costo_usd(tokens_in, tokens_out))
+            agotado = motivo is not None
+            if agotado:
+                corte = corte or motivo
+                forzadas += 1
+                if forzadas > 2:  # ya se le pidió entregar dos veces: se corta sin más gasto
+                    break
             t0 = time.perf_counter()
             resp = llm.responder(SISTEMA, compactar(mensajes),
                                  entregar if agotado else herramientas.DEFINICIONES,
@@ -142,12 +164,20 @@ def investigar(cierre_id: int, llm: LLM, conn=None, verbose: bool = False,
                         # Guardrail 3: el código valida; el modelo corrige.
                         rechazos += 1
                         contenido, es_error = error, True
-                elif pasos >= max_pasos:
-                    contenido, es_error = ("Límite de pasos alcanzado. Entregá el informe con lo verificado "
-                                           "y el resto como residuo no explicado."), True
+                elif agotado:
+                    contenido, es_error = (f"Presupuesto agotado: {corte}. Entregá el informe con lo "
+                                           "verificado y el resto como residuo no explicado."), True
                 else:
                     pasos += 1
-                    contenido, es_error = herramientas.ejecutar(ctx, llamada.nombre, llamada.argumentos)
+                    # Guardrail: un modelo en bucle repite la misma consulta. No se ejecuta de nuevo.
+                    clave = (llamada.nombre, json.dumps(llamada.argumentos, sort_keys=True, default=str))
+                    if clave in consultas_hechas and llamada.nombre != "proponer_ajuste":
+                        contenido, es_error = ("Ya hiciste exactamente esta consulta (paso "
+                                               f"{consultas_hechas[clave]}); el resultado no cambia. "
+                                               "Probá otra consulta o entregá el informe."), True
+                    else:
+                        consultas_hechas[clave] = pasos
+                        contenido, es_error = herramientas.ejecutar(ctx, llamada.nombre, llamada.argumentos)
                 traza.append({"tipo": "entrega" if llamada.nombre == "entregar_informe" else "herramienta",
                               "paso": pasos, "nombre": llamada.nombre, "argumentos": llamada.argumentos,
                               "resultado": contenido, "es_error": es_error,
@@ -171,6 +201,7 @@ def investigar(cierre_id: int, llm: LLM, conn=None, verbose: bool = False,
                          for c, d in difs_reales.items()])
 
         informe.ajustes_propuestos = ctx.ajustes
+        informe.corte = corte
         informe.pasos = pasos
         informe.tokens_entrada, informe.tokens_salida = tokens_in, tokens_out
         informe.costo_usd = llm.costo_usd(tokens_in, tokens_out)

@@ -52,7 +52,16 @@ class Config:
     manual_tabla_pgvector: str = os.getenv("MANUAL_TABLA_PGVECTOR", "public.rag_documentos")
     manual_filtro_archivo: str = os.getenv("MANUAL_FILTRO_ARCHIVO", "%manual%imputaci%")
 
+    # ---- Guardrails de gasto y tiempo (ver docs/04, sección Guardrails por etapa) ----
     max_pasos_por_diferencia: int = int(os.getenv("MAX_PASOS_POR_DIFERENCIA", "15"))
+    max_tokens_por_investigacion: int = int(os.getenv("MAX_TOKENS_POR_INVESTIGACION", "300000"))
+    max_segundos_por_investigacion: int = int(os.getenv("MAX_SEGUNDOS_POR_INVESTIGACION", "1800"))
+    max_usd_por_investigacion: float = float(os.getenv("MAX_USD_POR_INVESTIGACION", "0.50"))
+    max_usd_evals: float = float(os.getenv("MAX_USD_EVALS", "5.00"))
+    max_ajustes_por_investigacion: int = int(os.getenv("MAX_AJUSTES_POR_INVESTIGACION", "5"))
+    anthropic_max_tokens: int = int(os.getenv("ANTHROPIC_MAX_TOKENS", "4096"))
+    anthropic_timeout_s: int = int(os.getenv("ANTHROPIC_TIMEOUT_S", "120"))
+    sql_timeout_ms: int = int(os.getenv("SQL_TIMEOUT_MS", "10000"))
     evals_repeticiones: int = int(os.getenv("EVALS_REPETICIONES", "3"))
 
 

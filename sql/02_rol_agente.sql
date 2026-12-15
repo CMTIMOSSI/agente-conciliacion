@@ -11,6 +11,10 @@ END $$;
 
 GRANT USAGE ON SCHEMA conciliacion TO agente_conciliacion;
 
+-- Ninguna consulta del agente puede colgar la base: tope de 10 segundos y de conexiones
+ALTER ROLE agente_conciliacion SET statement_timeout = '10s';
+ALTER ROLE agente_conciliacion CONNECTION LIMIT 5;
+
 -- Lectura de todo lo operativo
 GRANT SELECT ON
     conciliacion.cuentas,
