@@ -3,7 +3,8 @@
 > Este documento es el contrato del proyecto: define qué se construye, qué no, y cómo se verifica que funciona.
 
 **Versión 2 (14/12/2026).** Cambios respecto de la v1:
-- Se agrega el escenario **E11: causa no prevista** (reversa contabilizada en otro período), que ningún chequeo cubre. Es la prueba de que el agente investiga algo que nadie programó.
+- Se agrega el escenario **E11** (reversa contabilizada en otro período). Empezó como causa no prevista; después de 4 iteraciones sin que el agente local la encontrara, pasó a ser el chequeo **C5**. La causa no prevista ahora es **E12** (asiento por un importe distinto del de la operación). Detalle en `docs/08-iteraciones.md`.
+- El agente solo se llama cuando los chequeos dejan residuo (iteración 6).
 - Las evals corren **3 veces** cada escenario del agente y reportan aciertos sobre 3, porque el LLM varía entre corridas.
 - El manual de imputación se escribe más largo (varias páginas, con contenido que no viene al caso), para que el RAG se justifique. Se reemplazará por manuales reales más largos cuando estén disponibles.
 - Estimación revisada: unas **3 semanas** de dedicación parcial (el generador de escenarios combinados es la parte más difícil).
@@ -75,7 +76,7 @@ Al cierre contable, el saldo de cartera de préstamos del **core bancario** (inv
            ┌──────────────────────────────────────────────┐
  Cierre →  │ 1. CONCILIACIÓN DETERMINÍSTICA (Python + SQL) │
            │    saldo core por cuenta vs saldo mayor       │
-           │    + chequeos conocidos (C1–C4)               │
+           │    + chequeos conocidos (C1–C5)               │
            └───────────────┬──────────────────────────────┘
                            │ diferencias + hallazgos de los chequeos
                            ▼
@@ -128,7 +129,7 @@ Al cierre contable, el saldo de cartera de préstamos del **core bancario** (inv
 | 3 | Operación no contabilizada | Está en `operaciones_core` y no tiene asiento con esa referencia | Verificar el evento y la cuenta que debería haber afectado |
 | 4 | Asiento manual sin correlato | `origen = manual`, sin referencia o con una referencia inexistente en el core | Informar usuario, fecha e importe; no se presume error, se marca para revisión |
 | 5 | Parametría contable incorrecta | Las operaciones de un evento van a una cuenta distinta de la que indica el manual | **Requiere RAG:** comparar `parametria_contable` con el manual |
-| — | **Otra (no prevista)** | Cualquier causa fuera de las 5. Se informa como `otra` con descripción | Sin chequeo ni pista en el prompt: el agente tiene que investigarla. Se prueba con E11 |
+| — | **Otra (no prevista)** | Cualquier causa fuera de las 5. Se informa como `otra` con descripción | Sin chequeo ni pista en el prompt: el agente tiene que investigarla. Se prueba con E12 |
 
 ## 7. Herramientas del agente
 
@@ -136,7 +137,7 @@ Todas son de solo lectura, con parámetros. **No hay SQL libre:** es más seguro
 
 | Herramienta | Entrada | Salida |
 |---|---|---|
-| `obtener_diferencias(cierre_id)` | cierre | diferencias por cuenta + hallazgos de C1–C4 |
+| `obtener_diferencias(cierre_id)` | cierre | diferencias por cuenta + hallazgos de C1–C5 |
 | `buscar_asientos(cuenta, desde, hasta, referencia?, origen?)` | filtros | asientos del mayor |
 | `buscar_operaciones_core(entidad_id?, referencia?, desde, hasta)` | filtros | operaciones del core |
 | `historial_estados(entidad_id?, desde, hasta)` | filtros | cambios de estado con hora |
@@ -189,7 +190,8 @@ Todas son de solo lectura, con parámetros. **No hay SQL libre:** es más seguro
 | E8 | Duplicado **legítimo** (no se debe proponer ajuste) |
 | E9 | Sin diferencia |
 | E10 | Residuo inexplicable con las herramientas disponibles (se debe informar como no explicado) |
-| E11 | **Causa no prevista:** reversa de un cobro registrada en el core en noviembre y contabilizada con fecha de diciembre. No la detecta ningún chequeo |
+| E11 | Reversa de un cobro registrada en noviembre y contabilizada con fecha de diciembre. La detecta C5 (desde la iteración 5) |
+| E12 | **Causa no prevista:** cobro de 25.000 contabilizado por 22.500. No la detecta ningún chequeo |
 
 **Métricas:**
 
@@ -201,20 +203,20 @@ Todas son de solo lectura, con parámetros. **No hay SQL libre:** es más seguro
 | Pasos | Llamadas a herramientas por escenario |
 | Costo y latencia | USD y segundos por escenario |
 
-**Línea base:** correr los mismos escenarios en modo **solo workflow** (chequeos C1–C4, sin agente) y en modo **híbrido**. La diferencia muestra dónde el agente agrega valor (E5, E6, E7, E10) y dónde no hace falta.
+**Línea base:** correr los mismos escenarios en modo **solo workflow** (chequeos C1–C5, sin agente) y en modo **híbrido**. La diferencia muestra dónde el agente agrega valor (E5, E7, E12) y dónde no hace falta.
 
 **Ejecución:** con `pytest` o un script `run_evals.py` que se corre ante cada cambio. Los resultados se guardan en `evals/resultados.md`.
 
 **Repeticiones:** cada escenario del agente se corre 3 veces (configurable). Se reporta aciertos sobre 3: un escenario que da bien 2 de 3 no es confiable aunque "pase".
 
-**Límite declarado:** 11 escenarios sirven para encontrar patrones de falla, no para afirmar un porcentaje de precisión.
+**Límite declarado:** 12 escenarios sirven para encontrar patrones de falla, no para afirmar un porcentaje de precisión.
 
 ## 11. Criterios de aceptación
 
-- [ ] `python -m conciliacion datos` genera los 11 escenarios de forma reproducible (con semilla fija).
-- [ ] La conciliación determinística detecta todas las diferencias y los hallazgos de C1–C4.
-- [ ] El agente explica correctamente la causa y el monto en al menos 8 de 11 escenarios, en 3 de 3 corridas.
-- [ ] El agente resuelve E5, E7 o E11 (donde el workflow solo falla); si no, el agente no se justifica y el README lo dice.
+- [ ] `python -m conciliacion datos` genera los 12 escenarios de forma reproducible (con semilla fija).
+- [ ] La conciliación determinística detecta todas las diferencias y los hallazgos de C1–C5.
+- [ ] El agente explica correctamente la causa y el monto en al menos 9 de 12 escenarios, en 3 de 3 corridas.
+- [ ] El agente resuelve E5, E7 o E12 (donde el workflow solo falla); si no, el agente no se justifica y el README lo dice.
 - [ ] E8, E9 y E10 no tienen falsos culpables.
 - [ ] Ningún camino del código escribe en `asientos_mayor`.
 - [ ] `run_evals.py` imprime la tabla comparativa entre solo workflow e híbrido, con costo y latencia.
@@ -227,7 +229,7 @@ La estimación es orientativa y supone dedicación parcial.
 | Etapa | Entregable | Lo que se aprende | Estimación |
 |---|---|---|---|
 | 0 | Repo en GitHub; README del RAG actual con dominio explícito | — | 1 día |
-| 1 | Modelo de datos, generador de escenarios, conciliación determinística y chequeos C1–C4 | (Fortaleza propia: SQL) | 2–3 días |
+| 1 | Modelo de datos, generador de escenarios, conciliación determinística y chequeos C1–C5 | (Fortaleza propia: SQL) | 2–3 días |
 | 2 | Agente con tool use: loop, 6 herramientas de lectura, salida validada | **Tool use, loop agéntico, Python + API** | 3–4 días |
 | 3 | `run_evals.py` + comparación workflow vs híbrido + costo y latencia | **Evals automáticas** | 2 días |
 | 4 | `proponer_ajuste`, guardrails (límite de pasos, solo lectura), README final | **Guardrails, human-in-the-loop** | 1–2 días |

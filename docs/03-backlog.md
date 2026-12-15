@@ -13,9 +13,9 @@
 |---|---|---|---|---|
 | 1.1 | Como analista, quiero el modelo de datos del core y del mayor | Esquema `conciliacion`; se crea con un comando | `python -m conciliacion esquema` | ✅ |
 | 1.2 | Como responsable, quiero que el agente no pueda escribir en el mayor aunque el código falle | Rol de solo lectura, salvo borradores; sin acceso a las respuestas de las evals | `tests/test_guardrails.py` | ✅ |
-| 1.3 | Como desarrolladora, quiero generar los 11 escenarios de forma reproducible | Misma semilla → mismos datos; cada escenario da exactamente la diferencia esperada | `tests/test_escenarios.py` | ✅ |
+| 1.3 | Como desarrolladora, quiero generar los 12 escenarios de forma reproducible | Misma semilla → mismos datos; cada escenario da exactamente la diferencia esperada | `tests/test_escenarios.py` | ✅ |
 | 1.4 | Como analista, quiero la diferencia por cuenta (mayor − core) | E9 da cero en todas las cuentas | `tests/test_escenarios.py` | ✅ |
-| 1.5 | Como analista, quiero los chequeos conocidos C1–C4 | Cada uno encuentra su causa con el monto correcto; ninguno da falso positivo en E8 | `tests/test_deterministico.py` | ✅ |
+| 1.5 | Como analista, quiero los chequeos conocidos C1–C5 | Cada uno encuentra su causa con el monto correcto; ninguno da falso positivo en E8 | `tests/test_deterministico.py` | ✅ |
 | 1.6 | Como analista, quiero un informe en modo solo workflow | Mismo formato que el del agente; lo no explicado va a residuo | `python -m conciliacion conciliar` | ✅ |
 
 ## Etapa 2 · Agente con tool use
@@ -32,7 +32,7 @@
 ## Etapa 3 · Evals
 | # | Historia | Criterio de aceptación | Verificación | Estado |
 |---|---|---|---|---|
-| 3.1 | Correr los 11 escenarios en modo workflow y en modo híbrido | Tabla comparativa por modelo en `evals/` | `python -m conciliacion evals` | ✅ workflow / 🟡 híbrido |
+| 3.1 | Correr los 12 escenarios en modo workflow y en modo híbrido | Tabla comparativa por modelo en `evals/` | `python -m conciliacion evals` | ✅ workflow / 🟡 híbrido |
 | 3.2 | 3 corridas por escenario del agente | Aciertos sobre 3, pasos, costo y latencia | idem | 🟡 |
 | 3.3 | Sin falsos culpables | E8, E9 y E10 sin causas inexistentes | idem | 🟡 |
 | 3.4 | Correr solo durante horas | Una corrida rota no corta las demás; guarda el avance; muestra el tiempo restante | `tests/test_analisis.py` | ✅ |
@@ -47,6 +47,9 @@
 | 4.3 | Aprobación humana | Comando para aprobar o rechazar; nunca contabiliza | `python -m conciliacion ajustes` | ✅ |
 | 4.4 | Traza de cada investigación | Cada decisión, consulta y resultado queda registrado | `trazas/` | ✅ |
 | 4.6 | Presupuestos y límites de gasto | Topes por llamada, por investigación y por corrida; bucles; ajustes acotados; timeout de SQL | `tests/test_presupuesto.py` | ✅ |
+| 4.7 | Verificación de evidencia contra la base | Cada referencia citada existe y respalda el tipo de causa; parametría comparada con el manual | `tests/test_verificacion.py` | ✅ |
+| 4.8 | El agente solo investiga lo que SQL no explica | Sin residuo, no se llama al LLM | `tests/test_agente.py` | ✅ |
+| 4.9 | Rechazos de formato que dicen qué corregir | Mensajes en español por campo | `tests/test_agente.py` | ✅ / 🟡 efecto con el modelo |
 | 4.5 | Visor para la demo | HTML autocontenido, publicable en GitHub Pages, usable en el celular | `tests/test_visor.py` | ✅ |
 
 ## Próximo (después de la corrida real)

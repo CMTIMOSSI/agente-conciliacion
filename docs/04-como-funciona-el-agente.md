@@ -30,7 +30,7 @@ Un agente es **un loop**: el modelo mira lo que tiene, decide qué herramienta u
 |---|---|---|---|
 | 1 | `sql/01_esquema.sql` | El modelo de datos | Las tablas del esquema |
 | 2 | `conciliacion/escenarios.py` | Cómo se fabrica cada causa | Un script de carga de datos de prueba |
-| 3 | `conciliacion/deterministico.py` | Diferencias y chequeos C1–C4 | Un paquete de conciliación batch |
+| 3 | `conciliacion/deterministico.py` | Diferencias y chequeos C1–C5 | Un paquete de conciliación batch |
 | 4 | `conciliacion/herramientas.py` | Qué puede consultar el agente | Una API de procedimientos con parámetros, sin `EXECUTE IMMEDIATE` |
 | 5 | `conciliacion/prompts.py` | Las instrucciones | El documento funcional que le darías a un analista nuevo |
 | 6 | `conciliacion/agente.py` | **El loop** | Un `LOOP ... EXIT WHEN` con un contador |
@@ -41,8 +41,8 @@ Un agente es **un loop**: el modelo mira lo que tiene, decide qué herramienta u
 ## Las tres capas
 
 ```
-Capa 1  DETERMINÍSTICA  (deterministico.py)   SQL: diferencias + chequeos C1-C4
-            │  ¿hay diferencia?  No → fin, sin LLM, costo cero
+Capa 1  DETERMINÍSTICA  (deterministico.py)   SQL: diferencias + chequeos C1-C5
+            │  ¿hay diferencia sin explicar?  No → fin, sin LLM, costo cero
             ▼  Sí
 Capa 2  AGENTE          (agente.py)            LLM + herramientas de solo lectura
             │  informe validado + borradores de ajuste
@@ -101,7 +101,7 @@ Todos los topes son configurables en `.env` y tienen test (`tests/test_guardrail
 | Riesgo | Control | Dónde |
 |---|---|---|
 | Gastar cuando no hay nada que investigar | Sin diferencia, no se llama al LLM | `agente.py` |
-| Gastar en lo que SQL ya resuelve | Chequeos C1–C4 en SQL; el agente recibe sus hallazgos | `deterministico.py` |
+| Gastar en lo que SQL ya resuelve | Chequeos C1–C5 en SQL; si explican toda la diferencia, no se llama al agente | `deterministico.py`, `agente.py` |
 
 ### 2. Cada llamada al modelo
 | Riesgo | Control | Dónde |
@@ -163,7 +163,7 @@ Cuando se agota un presupuesto, el informe dice cuál (`corte`) y lo no verifica
 
 | Herramienta | Para qué | Decisión de diseño |
 |---|---|---|
-| `obtener_diferencias` | Punto de partida: diferencias + hallazgos C1–C4 | Los hallazgos son pistas: el prompt pide verificarlos |
+| `obtener_diferencias` | Punto de partida: diferencias + hallazgos C1–C5 | Los hallazgos son pistas: el prompt pide verificarlos |
 | `buscar_asientos` | Mayor por cuenta, fecha, referencia, origen, importe | Devuelve totales por cuenta, así el modelo no suma |
 | `buscar_operaciones_core` | Operaciones del core | Totales por tipo de evento (clave para la causa 5) |
 | `historial_estados` | Cambios de estado con hora | Cruza con la hora de corte |

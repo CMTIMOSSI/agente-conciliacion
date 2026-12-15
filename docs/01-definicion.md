@@ -45,12 +45,14 @@ Es lento, depende de la experiencia de la persona y, cuando hay **varias causas 
 
 ## Por qué un agente y no solo un workflow
 
-Las causas **conocidas y con regla fija** (C1–C4) se detectan con SQL, que es más barato, exacto y auditable. Eso no lo hace el agente.
+Las causas **conocidas y con regla fija** (C1–C5) se detectan con SQL, que es más barato, exacto y auditable. Eso no lo hace el agente.
 
 El agente se justifica donde **el camino depende de lo que se encuentra**:
 - Causas que se detectan solo cruzando datos con el manual (parametría incorrecta).
 - Causas combinadas que hay que separar y cuantificar.
-- **Causas no previstas**, que ningún chequeo cubre (escenario E11).
+- **Causas no previstas**, que ningún chequeo cubre (escenario E12).
+
+Y solo se lo llama cuando SQL deja algo sin explicar: si los chequeos explican toda la diferencia, el agente no se usa.
 - Decidir qué no se puede explicar, y decirlo.
 
 La evaluación compara **solo workflow** contra **híbrido** sobre los mismos escenarios, para mostrar con datos dónde aporta el agente y dónde no hace falta.

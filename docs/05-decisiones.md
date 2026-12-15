@@ -5,10 +5,10 @@
 
 ## D1. Arquitectura híbrida: SQL primero, agente después
 
-- **Decisión:** las diferencias y las causas con regla fija (C1–C4) se calculan en SQL. El agente solo investiga lo que queda sin explicar.
+- **Decisión:** las diferencias y las causas con regla fija (C1–C5) se calculan en SQL. El agente solo investiga lo que queda sin explicar: si los chequeos explican toda la diferencia, no se lo llama (iteración 6).
 - **Por qué:** SQL es exacto, barato y auditable. Un LLM es caro, lento y variable. Usarlo para algo que una consulta resuelve es mal diseño.
 - **Alternativas válidas:**
-  - *Solo workflow:* resuelve 8 de 11 escenarios. Es la línea base y en muchos equipos es suficiente.
+  - *Solo workflow:* resuelve 9 de 12 escenarios. Es la línea base y en muchos equipos es suficiente.
   - *Solo agente:* más simple de armar, pero paga tokens por lo obvio y puede fallar en lo trivial.
 - **Costo:** dos caminos para mantener. Se compensa porque las evals miden dónde aporta cada uno.
 
@@ -70,7 +70,7 @@
 - **Decisión:** acierto = tipo, cuenta y monto correctos, sin causas de más y con el residuo esperado. 3 corridas por escenario. Siempre comparado con el modo solo workflow.
 - **Por qué:** un agente que acierta 2 de 3 veces no es confiable en un cierre. Y sin línea base no se puede decir si el agente aporta.
 - **Alternativa válida:** *LLM como juez* para evaluar la calidad de las descripciones. Sirve para texto libre; acá los montos se comparan exactos, que es más barato y más confiable.
-- **Costo:** 11 escenarios no dan un porcentaje de precisión: sirven para encontrar patrones de falla. Está declarado.
+- **Costo:** 12 escenarios no dan un porcentaje de precisión: sirven para encontrar patrones de falla. Está declarado.
 
 ## D10. Humano en el control de los ajustes
 

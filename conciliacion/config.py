@@ -45,6 +45,8 @@ class Config:
     ollama_embeddings: str = os.getenv("OLLAMA_EMBEDDINGS", "nomic-embed-text")
     ollama_num_ctx: int = int(os.getenv("OLLAMA_NUM_CTX", "16384"))  # Ollama corta en silencio si es chico
     ollama_num_predict: int = int(os.getenv("OLLAMA_NUM_PREDICT", "2048"))  # tope de tokens por respuesta
+    # Modelos con razonamiento (qwen3, qwen3.5): "false" lo apaga (más rápido en CPU). Vacío: no se envía.
+    ollama_think: str = os.getenv("OLLAMA_THINK", "")
     mostrar_progreso: bool = os.getenv("MOSTRAR_PROGRESO", "1") == "1"
     max_chars_resultado: int = int(os.getenv("MAX_CHARS_RESULTADO", "6000"))
 

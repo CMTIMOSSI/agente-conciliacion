@@ -12,8 +12,8 @@ La pregunta de diseño no fue "cómo meto IA" sino **dónde aporta y dónde alca
 
 ```mermaid
 flowchart LR
-    A[Cierre] --> B["1. SQL<br/>diferencia por cuenta<br/>+ chequeos C1–C4"]
-    B -- sin diferencia --> Z[Fin, costo 0]
+    A[Cierre] --> B["1. SQL<br/>diferencia por cuenta<br/>+ chequeos C1–C5"]
+    B -- sin diferencia o SQL explica todo --> Z[Fin, costo 0]
     B -- queda algo sin explicar --> C["2. Agente<br/>LLM + 6 herramientas<br/>de solo lectura + manual"]
     C --> D{"Validación<br/>en código"}
     D -- no cuadra o falta evidencia --> C
@@ -23,7 +23,7 @@ flowchart LR
 
 | Capa | Qué hace | Por qué ahí |
 |---|---|---|
-| SQL | Diferencias y causas con regla fija (C1–C4) | Exacto, gratis, auditable |
+| SQL | Diferencias y causas con regla fija (C1–C5) | Exacto, gratis, auditable |
 | Agente | Investiga lo que SQL no explica: causas combinadas, parametría contra el manual, causas no previstas | El camino depende de lo que encuentra |
 | Persona | Aprueba los ajustes | La responsabilidad contable no se delega |
 
@@ -45,14 +45,14 @@ Detalle de todos los guardrails, etapa por etapa: [docs/04](docs/04-como-funcion
 
 ## Evaluación
 
-11 escenarios con respuesta conocida, incluidos casos trampa y una causa de fecha contable (E11) que se agregó como chequeo C5 después de que el agente local no lograra encontrarla (ver [docs/08](docs/08-iteraciones.md)). Cada escenario del agente corre 3 veces. El acierto es estricto: tipo, cuenta y monto correctos, sin causas de más y con el residuo esperado.
+12 escenarios con respuesta conocida, incluidos casos trampa y una **causa que ningún chequeo prevé** (E12: un asiento por un importe distinto del de la operación). E11 (reversa en otro período) empezó como causa no prevista y pasó a ser el chequeo C5 cuando el agente local no la encontraba: es el ciclo esperado, donde lo que se repite pasa a SQL (ver [docs/08](docs/08-iteraciones.md)). El agente solo se llama donde SQL deja residuo (E5, E7, E10 y E12). Cada escenario del agente corre 3 veces. El acierto es estricto: tipo, cuenta y monto correctos, sin causas de más y con el residuo esperado.
 
 | | Solo SQL | Con agente (`qwen2.5:7b` local) |
 |---|---|---|
-| Escenarios resueltos | **9/11** | *pendiente de la corrida real* |
+| Escenarios resueltos | **9/12** | *pendiente de la corrida real* |
 | Falla en | E5 parametría · E7 combinada | |
 
-Resultados completos: [evals/](evals/). Límite declarado: 11 escenarios sirven para encontrar patrones de falla, no para afirmar un porcentaje de precisión.
+Resultados completos: [evals/](evals/). Límite declarado: 12 escenarios sirven para encontrar patrones de falla, no para afirmar un porcentaje de precisión.
 
 ## Cómo correrlo
 
@@ -68,17 +68,17 @@ copy .env.example .env          # completar DB_PASSWORD y AGENTE_DB_PASSWORD
 ollama pull qwen2.5:7b
 
 python -m conciliacion esquema      # crea el esquema y el rol del agente
-python -m conciliacion datos        # genera y verifica los 11 escenarios
-python -m pytest -q                 # 86 tests: usan Postgres, no el modelo (recrean el esquema)
+python -m conciliacion datos        # genera y verifica los 12 escenarios
+python -m pytest -q                 # 113 tests: usan Postgres, no el modelo (recrean el esquema)
 python -m conciliacion verificar    # base, Ollama, modelo y manual: todo responde
 ```
 
 | Para | Comando |
 |---|---|
-| Ver una investigación narrada paso a paso | `python -m conciliacion demo E11` |
+| Ver una investigación narrada paso a paso | `python -m conciliacion demo E12` |
 | Informe solo SQL de un escenario | `python -m conciliacion cargar E7` y `python -m conciliacion conciliar` |
 | Evals completas (deja trazas, resultados y análisis) | `python -m conciliacion evals` |
-| Prueba rápida de evals | `python -m conciliacion evals --escenarios E5 E7 E11 --repeticiones 1` |
+| Prueba rápida de evals | `python -m conciliacion evals --escenarios E5 E7 E10 E12 --repeticiones 1` |
 | Análisis de errores de la última corrida | `python -m conciliacion analizar` |
 | Regenerar el visor | `python -m conciliacion visor` |
 | Revisar y aprobar ajustes | `python -m conciliacion ajustes --aprobar AJ-1-001` |
@@ -107,7 +107,7 @@ GitHub → Settings → Pages → *Deploy from a branch* → `main` y carpeta `/
 conciliacion/   escenarios · deterministico (SQL) · herramientas · manual (RAG) · prompts
                 agente (el loop) · llm (Ollama / Claude) · evals · analisis · trazas · visor
 sql/            esquema y rol de solo lectura
-tests/          86 tests: datos, chequeos, herramientas, loop, guardrails, evals, visor, CLI
+tests/          113 tests: datos, chequeos, herramientas, loop, guardrails, evals, visor, CLI
 docs/           documentación, manual (md y PDF) y demo (visor)
 evals/          resultados por modelo y análisis de errores
 trazas/         registro de cada investigación
@@ -118,4 +118,5 @@ trazas/         registro de cada investigación
 - Datos sintéticos: un producto, una moneda, sin intereses. El mundo real es más sucio.
 - El manual sintético tiene 10 páginas: el RAG demuestra la técnica, pero su valor real aparece con manuales largos.
 - Los tests prueban la mecánica con un modelo simulado. La calidad del razonamiento solo la miden las evals con el modelo real.
-- El chequeo C3 verifica que el asiento exista; la fecha contable la controla C5, que se agregó en la iteración 5. Con eso E11 ya no prueba que el agente investigue una causa que nadie programó: ese caso quedó sin escenario. C5 usa "día siguiente", no "día hábil siguiente".
+- C5 usa "día siguiente" y no "día hábil siguiente": con fines de semana y feriados daría falsos positivos en datos reales.
+- Cuando SQL explica todo, los ajustes no los propone el agente; si hacen falta, pueden salir de reglas fijas del manual.

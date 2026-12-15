@@ -9,7 +9,7 @@ Proyecto de portfolio: agente que investiga diferencias de conciliación core vs
 - Tests (no usan el modelo, recrean el esquema): `python -m pytest -q`
 
 ## Cómo trabajar: análisis de errores e iteraciones
-1. Correr: `python -m conciliacion demo E11` (o `evals --escenarios ... --repeticiones 1`). En CPU cada escenario tarda ~10 min: no cortarlo.
+1. Correr: `python -m conciliacion demo E12` (o `evals --escenarios E5 E7 E10 E12 --repeticiones 1`: son los únicos donde se llama al agente). En CPU cada escenario tarda ~10 min: no cortarlo.
 2. Leer la traza y clasificar la falla en el PRIMER punto donde se rompe (ver `conciliacion/analisis.py`).
 3. Hacer UN solo cambio por iteración (prompt, descripción de herramienta, verificación o modelo). Nunca varios juntos.
 4. Correr `python -m pytest -q`: todo tiene que pasar. Si el cambio es de código, agregar un test.

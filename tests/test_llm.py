@@ -103,3 +103,18 @@ def test_ollama_streaming_arma_la_respuesta(capsys):
     assert r.texto == "Busco asientos." and r.llamadas[0].nombre == "buscar_asientos"
     assert r.tokens_entrada == 3000 and r.tokens_salida == 40
     assert "leyó 3000 tokens" in capsys.readouterr().err
+
+
+def test_ollama_think_solo_si_se_configura(monkeypatch):
+    import dataclasses
+
+    from conciliacion import llm as modulo
+    llm = OllamaLLM.__new__(OllamaLLM)
+    llm.modelo = "qwen3:8b"
+    enviados = []
+    llm._pedir = lambda payload: enviados.append(payload) or {"message": {"content": "", "tool_calls": []}}
+    llm.responder("sis", MENSAJES, HERRAMIENTA)
+    assert "think" not in enviados[-1]
+    monkeypatch.setattr(modulo, "CONFIG", dataclasses.replace(modulo.CONFIG, ollama_think="false"))
+    llm.responder("sis", MENSAJES, HERRAMIENTA)
+    assert enviados[-1]["think"] is False

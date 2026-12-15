@@ -161,12 +161,15 @@ class OllamaLLM(LLM):
             for h in herramientas]
         if forzar:  # Ollama no permite forzar una herramienta: se deja solo esa y se pide en el sistema
             sistema += f"\n\nAHORA: respondé únicamente llamando a la herramienta {forzar}."
-        data = self._pedir({
+        payload = {
             "model": self.modelo, "messages": self._mensajes(sistema, mensajes), "tools": tools,
             "stream": True, "keep_alive": "30m",
             "options": {"temperature": 0, "num_ctx": CONFIG.ollama_num_ctx,
                         "num_predict": CONFIG.ollama_num_predict},  # tope: un modelo trabado no genera sin fin
-        })
+        }
+        if CONFIG.ollama_think in ("true", "false"):  # solo para modelos con razonamiento
+            payload["think"] = CONFIG.ollama_think == "true"
+        data = self._pedir(payload)
         msg = data.get("message", {})
         r = Respuesta(texto=msg.get("content", ""), tokens_entrada=data.get("prompt_eval_count", 0),
                       tokens_salida=data.get("eval_count", 0))
