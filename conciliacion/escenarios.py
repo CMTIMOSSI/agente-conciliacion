@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 
 from .db import conectar_admin
+from .reglas_manual import IMPUTACION_MANUAL
 
 SEMILLA = 2026
 PRODUCTO = "PERSONAL"
@@ -25,15 +26,6 @@ CUENTAS = [
     ("1312", "Préstamos personales - capital vencido", True),
 ]
 
-# Parametría correcta: coincide con la página 4 del manual.
-PARAMETRIA_CORRECTA = {
-    ("DESEMBOLSO", "vigente"): ("1311", "1110"),
-    ("PASE_VENCIDO", "vigente"): ("1312", "1311"),
-    ("COBRO_VIGENTE", "vigente"): ("1110", "1311"),
-    ("COBRO_VENCIDO", "vencida"): ("1110", "1312"),
-    ("REVERSA_COBRO", "vigente"): ("1311", "1110"),
-    ("REVERSA_COBRO", "vencida"): ("1312", "1110"),
-}
 
 # Estado de la cuota que se usa para buscar la parametría de cada evento.
 ESTADO_PARAMETRIA = {
@@ -105,7 +97,7 @@ class Libro:
     operaciones: list = field(default_factory=list)
     asientos: list = field(default_factory=list)
     eventos: list = field(default_factory=list)
-    parametria: dict = field(default_factory=lambda: dict(PARAMETRIA_CORRECTA))
+    parametria: dict = field(default_factory=lambda: dict(IMPUTACION_MANUAL))
     esperados: list = field(default_factory=list)
     _nro_asiento: int = 1000
     _nro_ref: int = 5000

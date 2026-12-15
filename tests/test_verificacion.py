@@ -1,4 +1,6 @@
 """La evidencia del informe se verifica contra la base: no alcanza con citar algo."""
+import re
+
 import pytest
 
 from conciliacion import agente, escenarios
@@ -93,6 +95,14 @@ def test_parametria_incorrecta_sin_citar_el_evento(conn_agente):
     assert errores and "COBRO_VENCIDO" in errores[0]
 
 
-def test_imputacion_del_verificador_coincide_con_el_generador():
-    from conciliacion.verificacion import IMPUTACION_MANUAL
-    assert IMPUTACION_MANUAL == escenarios.PARAMETRIA_CORRECTA
+def test_imputacion_unica_coincide_con_la_pagina_4_del_manual():
+    """La tabla del código (reglas_manual) es la de la página 4 del manual."""
+    from conciliacion.config import RAIZ
+    from conciliacion.reglas_manual import IMPUTACION_MANUAL
+    texto = next((RAIZ / "docs" / "manual").glob("*.md")).read_text(encoding="utf-8")
+    pagina4 = texto.split("## Página 4")[1].split("## Página 5")[0]
+    filas = {m[0]: (m[1], m[2]) for m in re.findall(r"\| (COBRO_VENCIDO|COBRO_VIGENTE|DESEMBOLSO|PASE_VENCIDO) \|[^|]*\| (\d{4}) \| \**(\d{4})\** \|", pagina4)}
+    assert len(filas) == 4
+    for (evento, _estado), cuentas in IMPUTACION_MANUAL.items():
+        if evento in filas:
+            assert filas[evento] == cuentas
