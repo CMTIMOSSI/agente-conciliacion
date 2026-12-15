@@ -67,3 +67,32 @@ def test_el_agente_corrige_o_deja_residuo(conn_agente):
     informe = agente.investigar(1, LLMGuion([falso, honesto]), conn=conn_agente, traza=traza)
     assert not informe.incompleto and informe.cuentas[0].residuo_no_explicado == -18000
     assert [p["es_error"] for p in traza if p["tipo"] == "entrega"] == [True, False]
+
+
+def test_iteracion2_parametria_que_coincide_con_el_manual_se_rechaza(conn_agente):
+    """Informe real de qwen2.5:7b en E11 (iteración 2): 'parametria_incorrecta' citando una
+    parametría que coincide con el manual. Antes pasaba porque el texto decía 'parametría' y 'manual'."""
+    escenarios.cargar("E11")
+    evidencia = ["Manual de imputación contable (Página 4): 'El cobro de una cuota vencida siempre se imputa "
+                 "al haber de la cuenta 1312'", "Parametría del sistema: La parametría indica que el cobro de una "
+                 "cuota vencida se imputa en la cuenta 1312, no en la cuenta 1311."]
+    errores = verificar_informe(conn_agente, 1, [_cuenta("1311", -18000, [("parametria_incorrecta", -18000, evidencia)])])
+    assert errores and "coincide con el manual" in errores[0]
+
+
+def test_parametria_realmente_incorrecta_pasa(conn_agente):
+    escenarios.cargar("E5")
+    evidencia = ["Parametría de COBRO_VENCIDO acredita 1311", "Manual página 4: el haber es 1312"]
+    assert not verificar_informe(conn_agente, 1, [_cuenta("1311", -1, [("parametria_incorrecta", -1, evidencia)])])
+
+
+def test_parametria_incorrecta_sin_citar_el_evento(conn_agente):
+    escenarios.cargar("E5")
+    evidencia = ["Parametría del sistema mal configurada", "Manual página 4"]
+    errores = verificar_informe(conn_agente, 1, [_cuenta("1311", -1, [("parametria_incorrecta", -1, evidencia)])])
+    assert errores and "COBRO_VENCIDO" in errores[0]
+
+
+def test_imputacion_del_verificador_coincide_con_el_generador():
+    from conciliacion.verificacion import IMPUTACION_MANUAL
+    assert IMPUTACION_MANUAL == escenarios.PARAMETRIA_CORRECTA

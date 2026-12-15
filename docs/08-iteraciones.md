@@ -26,3 +26,12 @@
   2. Comparar con un modelo más capaz (Claude Haiku) para separar el límite del modelo del diseño.
 
 **Lectura para entrevistas:** la primera corrida real encontró la falla más grave en contabilidad (un culpable inventado). El arreglo no fue "mejorar el prompt", sino un control en código que hace imposible esa clase de error, sin importar el modelo.
+
+## Iteración 2 · Falso culpable por parametría (15/12/2026)
+
+- **Corrida:** `demo E11` (con la verificación de la iteración 1), 8 consultas, 716 s. **Falla.**
+- **Informó:** `parametria_incorrecta` −18.000, residuo 0. **El verificador lo aceptó.**
+- **Primer punto donde se rompe (consultas 2-3):** repitió `obtener_diferencias` dos veces con `hallazgos_chequeos: []`. Después buscó solo el día 30/11, filtró por `COBRO_VENCIDO` y consultó el historial con `entidad_id=1311` (una cuenta, no una cuota). Nunca buscó reversas ni asientos fuera del período.
+- **Por qué pasó la validación:** la regla de `parametria_incorrecta` solo pedía que el texto dijera "parametría" y "manual". La evidencia citada decía que COBRO_VENCIDO acredita 1312, **igual que el manual**: se contradecía a sí misma. Otro hueco de guardrail.
+- **Cambio (uno solo):** la verificación compara la parametría configurada en la base con la imputación del manual (página 4). Si ningún evento difiere, se rechaza ("no hay parametría incorrecta"). Si alguno difiere, la evidencia tiene que nombrar ese evento. Hay 4 tests nuevos, entre ellos el informe real de esta corrida.
+- **Resultado:** `demo E11`, 8 consultas, 751 s. Misma trayectoria hasta la entrega. El informe falso se rechazó y, tras 3 rechazos, toda la diferencia quedó como **residuo no explicado (−18.000)**. `falsos_culpables` pasó de 1 a 0. Sigue sin encontrar la causa (`no_encontro`): ahora el agente no sabe, pero ya no miente.

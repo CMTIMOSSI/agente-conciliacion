@@ -14,6 +14,26 @@ RE_ASIENTO = re.compile(r"\basiento\s*(?:n[°ºo.]?\s*)?(\d+)", re.IGNORECASE)
 RE_CUOTA = re.compile(r"\bcuota\s*(?:n[°ºo.]?\s*)?(\d+)", re.IGNORECASE)
 
 
+# Imputación correcta según el manual, página 4: (evento, estado) -> (debe, haber).
+IMPUTACION_MANUAL = {
+    ("DESEMBOLSO", "vigente"): ("1311", "1110"),
+    ("PASE_VENCIDO", "vigente"): ("1312", "1311"),
+    ("COBRO_VIGENTE", "vigente"): ("1110", "1311"),
+    ("COBRO_VENCIDO", "vencida"): ("1110", "1312"),
+    ("REVERSA_COBRO", "vigente"): ("1311", "1110"),
+    ("REVERSA_COBRO", "vencida"): ("1312", "1110"),
+}
+
+
+def _parametria_distinta_del_manual(conn) -> set[str]:
+    """Eventos cuya parametría configurada no coincide con el manual.
+    Nació de la iteración 2: el agente informó 'parametria_incorrecta' citando una parametría
+    que coincidía con el manual, y la verificación solo miraba que el texto dijera 'parametría'."""
+    filas = conn.execute("SELECT tipo_evento, estado, cuenta_debe, cuenta_haber FROM parametria_contable").fetchall()
+    return {f["tipo_evento"] for f in filas
+            if IMPUTACION_MANUAL.get((f["tipo_evento"], f["estado"])) not in (None, (f["cuenta_debe"], f["cuenta_haber"]))}
+
+
 def _referencias(evidencia: list[str]) -> dict:
     texto = " ".join(evidencia)
     return {
@@ -88,6 +108,14 @@ def _coherente(conn, cierre: dict, tipo: str, refs: dict, datos: dict) -> str | 
         if "parametr" not in refs["texto"] or "manual" not in refs["texto"]:
             return ("una 'parametria_incorrecta' tiene que citar la parametría (evento) y la página del manual "
                     "con la que no coincide")
+        distintas = _parametria_distinta_del_manual(conn)
+        if not distintas:
+            return ("la parametría configurada coincide con el manual (página 4) en todos los eventos: "
+                    "no hay parametría incorrecta. Buscá otra causa")
+        texto = refs["texto"]
+        if not any(ev.lower() in texto or ev.lower().replace("_", " ") in texto for ev in distintas):
+            return ("una 'parametria_incorrecta' tiene que citar el evento cuya parametría difiere del manual "
+                    f"({', '.join(sorted(distintas))})")
     elif tipo == "otra":
         if not (ops or asientos or cuotas):
             return "una causa 'otra' tiene que citar al menos una operación, asiento o cuota concretos"
