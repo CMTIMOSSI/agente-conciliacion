@@ -94,7 +94,9 @@ class OllamaLLM(LLM):
 
     def __init__(self, modelo: str | None = None):
         import httpx
-        self.http = httpx.Client(base_url=CONFIG.ollama_url, timeout=900)
+        # read = máximo de espera ENTRE fragmentos (no total): mientras Ollama mande datos, se espera.
+        self.http = httpx.Client(base_url=CONFIG.ollama_url,
+                                 timeout=httpx.Timeout(connect=10, read=600, write=60, pool=10))
         self.modelo = modelo or CONFIG.ollama_modelo
 
     @staticmethod
@@ -112,19 +114,58 @@ class OllamaLLM(LLM):
                     salida.append({"role": "tool", "tool_name": r["nombre"], "content": r["contenido"]})
         return salida
 
+    def _pedir(self, payload: dict) -> dict:
+        """Llama a Ollama en streaming: arma la respuesta completa y muestra el progreso,
+        para distinguir "está pensando" de "está trabado"."""
+        import sys
+        import time
+        mostrar = CONFIG.mostrar_progreso
+        contenido, llamadas, final, tokens = [], [], {}, 0
+        t0 = time.perf_counter()
+        if mostrar:
+            print("    … el modelo lee el contexto", end="", file=sys.stderr, flush=True)
+        with self.http.stream("POST", "/api/chat", json=payload) as resp:
+            resp.raise_for_status()
+            for linea in resp.iter_lines():
+                if not linea:
+                    continue
+                trozo = json.loads(linea)
+                if "error" in trozo:
+                    raise RuntimeError(f"Ollama: {trozo['error']}")
+                m = trozo.get("message", {})
+                if m.get("content"):
+                    contenido.append(m["content"])
+                llamadas += m.get("tool_calls") or []
+                tokens += 1
+                if mostrar and tokens % 10 == 0:
+                    print(f"\r    … generando: {tokens} tokens ({time.perf_counter() - t0:.0f}s)   ",
+                          end="", file=sys.stderr, flush=True)
+                if trozo.get("done"):
+                    final = trozo
+        if mostrar:
+            lectura = final.get("prompt_eval_duration", 0) / 1e9
+            generacion = final.get("eval_duration", 0) / 1e9
+            vel = final.get("eval_count", 0) / generacion if generacion else 0
+            print(f"\r    ✓ leyó {final.get('prompt_eval_count', 0)} tokens en {lectura:.0f}s · "
+                  f"generó {final.get('eval_count', 0)} a {vel:.1f} tok/s"
+                  f"{' · CORTADO por el tope' if final.get('done_reason') == 'length' else ''}      ",
+                  file=sys.stderr, flush=True)
+        return {"message": {"content": "".join(contenido), "tool_calls": llamadas},
+                "prompt_eval_count": final.get("prompt_eval_count", 0),
+                "eval_count": final.get("eval_count", 0)}
+
     def responder(self, sistema, mensajes, herramientas, forzar=None):
         tools = [{"type": "function", "function": {
             "name": h["name"], "description": h["description"], "parameters": h["input_schema"]}}
             for h in herramientas]
         if forzar:  # Ollama no permite forzar una herramienta: se deja solo esa y se pide en el sistema
             sistema += f"\n\nAHORA: respondé únicamente llamando a la herramienta {forzar}."
-        resp = self.http.post("/api/chat", json={
+        data = self._pedir({
             "model": self.modelo, "messages": self._mensajes(sistema, mensajes), "tools": tools,
-            "stream": False, "keep_alive": "30m",
-            "options": {"temperature": 0, "num_ctx": CONFIG.ollama_num_ctx},
+            "stream": True, "keep_alive": "30m",
+            "options": {"temperature": 0, "num_ctx": CONFIG.ollama_num_ctx,
+                        "num_predict": CONFIG.ollama_num_predict},  # tope: un modelo trabado no genera sin fin
         })
-        resp.raise_for_status()
-        data = resp.json()
         msg = data.get("message", {})
         r = Respuesta(texto=msg.get("content", ""), tokens_entrada=data.get("prompt_eval_count", 0),
                       tokens_salida=data.get("eval_count", 0))

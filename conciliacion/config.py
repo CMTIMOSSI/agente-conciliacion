@@ -44,6 +44,8 @@ class Config:
     ollama_modelo: str = os.getenv("OLLAMA_MODELO", "qwen2.5:7b")
     ollama_embeddings: str = os.getenv("OLLAMA_EMBEDDINGS", "nomic-embed-text")
     ollama_num_ctx: int = int(os.getenv("OLLAMA_NUM_CTX", "16384"))  # Ollama corta en silencio si es chico
+    ollama_num_predict: int = int(os.getenv("OLLAMA_NUM_PREDICT", "2048"))  # tope de tokens por respuesta
+    mostrar_progreso: bool = os.getenv("MOSTRAR_PROGRESO", "1") == "1"
     max_chars_resultado: int = int(os.getenv("MAX_CHARS_RESULTADO", "6000"))
 
     manual_backend: str = os.getenv("MANUAL_BACKEND", "local")  # local | pgvector

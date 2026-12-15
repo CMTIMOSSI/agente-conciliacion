@@ -51,8 +51,7 @@ def test_ollama_respuesta_con_argumentos_en_texto():
     datos = {"message": {"content": "", "tool_calls": [
         {"function": {"name": "obtener_diferencias", "arguments": '{"cierre_id": 1}'}}]},
         "prompt_eval_count": 50, "eval_count": 10}
-    llm.http = SimpleNamespace(post=lambda *a, **k: SimpleNamespace(raise_for_status=lambda: None,
-                                                                     json=lambda: datos))
+    llm._pedir = lambda payload: datos
     r = llm.responder("sis", MENSAJES, HERRAMIENTA)
     assert r.llamadas[0].argumentos == {"cierre_id": 1}
     assert llm.costo_usd(r.tokens_entrada, r.tokens_salida) == 0.0  # local: sin costo por token
@@ -70,8 +69,7 @@ def test_ollama_rescata_llamada_en_texto():
     llm = OllamaLLM.__new__(OllamaLLM)
     llm.modelo = "qwen2.5:7b"
     datos = {"message": {"content": '```json\n{"name": "obtener_diferencias", "arguments": {"cierre_id": 1}}\n```'}}
-    llm.http = SimpleNamespace(post=lambda *a, **k: SimpleNamespace(raise_for_status=lambda: None,
-                                                                     json=lambda: datos))
+    llm._pedir = lambda payload: datos
     r = llm.responder("sis", MENSAJES, [{"name": "obtener_diferencias", "description": "d",
                                          "input_schema": {"type": "object"}}])
     assert r.llamadas[0].nombre == "obtener_diferencias"
@@ -80,3 +78,28 @@ def test_ollama_rescata_llamada_en_texto():
 def test_claude_no_manda_mensaje_vacio():
     m = ClaudeLLM._mensajes([{"rol": "usuario", "texto": "a"}, {"rol": "asistente", "texto": "", "llamadas": []}])
     assert m[1]["content"] == [{"type": "text", "text": "(sin respuesta)"}]
+
+
+def test_ollama_streaming_arma_la_respuesta(capsys):
+    """Simula los fragmentos que manda Ollama y verifica que se arme la respuesta con el tope."""
+    import json as _json
+    from contextlib import contextmanager
+    llm = OllamaLLM.__new__(OllamaLLM)
+    llm.modelo = "qwen2.5:7b"
+    trozos = [{"message": {"content": "Busco "}}, {"message": {"content": "asientos."}},
+              {"message": {"tool_calls": [{"function": {"name": "buscar_asientos", "arguments": {"cuenta": "1311"}}}]}},
+              {"done": True, "prompt_eval_count": 3000, "eval_count": 40,
+               "prompt_eval_duration": 30e9, "eval_duration": 8e9}]
+    enviado = {}
+
+    @contextmanager
+    def stream(metodo, url, json):
+        enviado.update(json)
+        yield SimpleNamespace(raise_for_status=lambda: None,
+                              iter_lines=lambda: [_json.dumps(t) for t in trozos])
+    llm.http = SimpleNamespace(stream=stream)
+    r = llm.responder("sis", MENSAJES, HERRAMIENTA)
+    assert enviado["stream"] is True and enviado["options"]["num_predict"] == 2048
+    assert r.texto == "Busco asientos." and r.llamadas[0].nombre == "buscar_asientos"
+    assert r.tokens_entrada == 3000 and r.tokens_salida == 40
+    assert "leyó 3000 tokens" in capsys.readouterr().err
