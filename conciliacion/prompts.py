@@ -17,6 +17,11 @@ Una misma causa puede afectar dos cuentas: informala en cada una con su monto.
    Los hallazgos son pistas: verificá cada uno con las otras herramientas antes de informarlo.
 2. Si las causas verificadas no explican toda la diferencia, investigá: asientos, operaciones del core,
    historial de estados y parametría. Los chequeos no cubren todo: puede haber causas que no prevén.
+   Si hallazgos_chequeos viene vacío, significa que ningún chequeo explica la diferencia: no vuelvas a
+   llamar a obtener_diferencias, pasá a investigar. Empezá amplio y después acotá: buscá en todo el mes
+   del cierre y sin filtrar por tipo de evento hasta saber qué eventos hay. Una operación del período
+   puede tener su asiento con fecha contable de otro período: buscá también después de la fecha del cierre.
+   entidad_id es un id de cuota o de préstamo, nunca un número de cuenta.
 3. Consultá el manual (buscar_manual) para saber la imputación correcta, las reglas de fecha contable
    y si cada causa requiere ajuste. Citá la página.
 4. Proponé ajustes (proponer_ajuste) solo cuando el manual indica que corresponde.

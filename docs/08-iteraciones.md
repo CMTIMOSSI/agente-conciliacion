@@ -35,3 +35,22 @@
 - **Por qué pasó la validación:** la regla de `parametria_incorrecta` solo pedía que el texto dijera "parametría" y "manual". La evidencia citada decía que COBRO_VENCIDO acredita 1312, **igual que el manual**: se contradecía a sí misma. Otro hueco de guardrail.
 - **Cambio (uno solo):** la verificación compara la parametría configurada en la base con la imputación del manual (página 4). Si ningún evento difiere, se rechaza ("no hay parametría incorrecta"). Si alguno difiere, la evidencia tiene que nombrar ese evento. Hay 4 tests nuevos, entre ellos el informe real de esta corrida.
 - **Resultado:** `demo E11`, 8 consultas, 751 s. Misma trayectoria hasta la entrega. El informe falso se rechazó y, tras 3 rechazos, toda la diferencia quedó como **residuo no explicado (−18.000)**. `falsos_culpables` pasó de 1 a 0. Sigue sin encontrar la causa (`no_encontro`): ahora el agente no sabe, pero ya no miente.
+
+## Iteración 3 · Prompt: qué hacer sin hallazgos y dónde buscar (15/12/2026)
+
+- **Corrida (antes):** la de la iteración 2 (residuo −18.000, 8 consultas, 751 s). La falla seguía en las consultas 2-3 y 5-6: repetía `obtener_diferencias`, usaba un id de cuenta como `entidad_id` y buscaba solo el día 30/11.
+- **Cambio (uno solo, prompt):** en el paso 2 del método: "hallazgos vacíos = ningún chequeo explica la diferencia, no repitas `obtener_diferencias`"; buscar amplio antes de filtrar por tipo de evento; buscar también después de la fecha del cierre; `entidad_id` es una cuota o un préstamo, nunca una cuenta.
+- **Resultado:** `demo E11`, 5 consultas, 263 s. **Sigue sin encontrar la causa** (residuo −18.000, 0 falsos culpables). El modelo ignoró las instrucciones: volvió a repetir `obtener_diferencias` (consulta 2), inventó `entidad_id=12345` (consultas 3 y 5) y buscó asientos hasta el 01/12, cuando la reversa está contabilizada el 02/12. Terminó antes (menos pasos) pero sin mejora en acierto.
+- **Conclusión:** tres iteraciones sin que E11 pase. Según las reglas del repo, se frena acá.
+
+## Resumen de las iteraciones 1-3 sobre E11
+
+| Iteración | Cambio | Informe sobre E11 | Falsos culpables |
+|---|---|---|---|
+| 0 → 1 | Verificación de evidencia (código) | `no_contabilizada` falso, rechazado | 1 → 0 |
+| 2 | Verificación de parametría vs. manual (código) | `parametria_incorrecta` falso, rechazado; residuo | 1 → 0 |
+| 3 | Prompt: método de búsqueda | residuo, 5 consultas | 0 |
+
+- **Lo que se logró:** el agente ya no puede afirmar una causa que los datos contradicen (dos clases de error cerradas por código). El monto queda honestamente como residuo.
+- **Lo que no se logró:** encontrar la reversa (otra, −18.000). Las fallas de investigación (repetir consultas, ids inventados, no mirar fuera del período) persisten con `qwen2.5:7b`; indicar en el prompt no las corrigió.
+- **Candidatos para seguir (decisión humana):** (a) comparar con un modelo más capaz (Haiku) para separar límite del modelo de límite del diseño — requiere API paga, solo si se pide; (b) una herramienta nueva para listar reversas / asientos con fecha contable posterior a la fecha de la operación; (c) un chequeo C5 determinístico de "operación con asiento en otro período".
