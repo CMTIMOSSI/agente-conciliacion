@@ -73,3 +73,11 @@
 - **Corrida:** `demo E11` con el agente, 9 consultas, 405 s. **Falla** (residuo −18.000, 0 falsos culpables). La regresión E3/E8/E10 no se corrió porque E11 no acierta con el agente.
 - **Primer punto donde se rompe:** el hallazgo C5 llegó al modelo en la consulta 1 (OP-5063, asiento 1063, efecto −18.000) y lo **entendió**: lo cita en su texto ("fecha contable 02/12; la regla del manual da 20/11"). Pero lo clasificó como `parametria_incorrecta` (esperado: `otra`), propuso un ajuste borrador (AJ-1-001) y entregó el informe tres veces **sin el campo `descripcion`**; Pydantic lo rechazó las tres veces y el agente quedó `incompleto`, con toda la diferencia como residuo.
 - **Lectura:** ahora el límite no es investigar, es el formato y la clasificación. Dos candidatos para la iteración siguiente (de a uno): que el rechazo por campos faltantes nombre el campo en español y diga el valor a corregir, o aceptar el `tipo` del hallazgo cuando el modelo cita su evidencia.
+
+## Iteración 6 · El agente solo investiga lo que SQL no explica (15/12/2026)
+
+- **Problema que mostró la iteración 5:** en E11, C5 explicaba el 100% de la diferencia y aun así se llamó al agente, que recibió la causa resuelta y la clasificó mal. Con un modelo débil, el híbrido quedaba **peor** que el SQL solo.
+- **Cambio (uno solo, código):** si los chequeos C1–C5 explican toda la diferencia (residuo 0 en todas las cuentas), no se llama al LLM y se devuelve el informe del SQL. Es la decisión D1 ("el agente solo donde SQL no alcanza") llevada a la ejecución; antes estaba solo en el documento.
+- **Validación (sin modelo):** tests nuevos. E2 no llama al LLM y devuelve la causa de C2; E7, que tiene residuo, sí lo llama. Los tests de la mecánica del loop usan `solo_residuo=False` para seguir probándolo. 106 tests pasan.
+- **Efecto:** el modo híbrido nunca queda por debajo del SQL en lo ya explicado y deja de gastar en esos casos. El agente se usa solo en E5, E7 y E10 (y en E12, cuando exista).
+- **Costo:** los ajustes de las causas que explica SQL ya no los propone el agente. Si hacen falta, pueden salir de reglas fijas del manual (páginas 6 y 8): queda en el backlog.

@@ -23,7 +23,7 @@ def test_tope_de_tokens_fuerza_la_entrega(conn_agente, monkeypatch):
     _config(monkeypatch, max_tokens_por_investigacion=100000)
     escenarios.cargar("E3")
     llm = LLMGuion([BUSCAR, Respuesta(llamadas=[Llamada("c", "historial_estados", {})], tokens_entrada=60000), FINAL])
-    informe = agente.investigar(1, llm, conn=conn_agente)
+    informe = agente.investigar(1, llm, conn=conn_agente, solo_residuo=False)
     assert informe.corte.startswith("límite de tokens")
     assert llm.llamadas_recibidas[-1]["forzar"] == "entregar_informe"
 
@@ -31,7 +31,7 @@ def test_tope_de_tokens_fuerza_la_entrega(conn_agente, monkeypatch):
 def test_tope_de_tiempo(conn_agente, monkeypatch):
     _config(monkeypatch, max_segundos_por_investigacion=0)
     escenarios.cargar("E3")
-    informe = agente.investigar(1, LLMGuion([FINAL]), conn=conn_agente)
+    informe = agente.investigar(1, LLMGuion([FINAL]), conn=conn_agente, solo_residuo=False)
     assert informe.corte.startswith("límite de tiempo") and informe.pasos == 0
 
 
@@ -40,7 +40,7 @@ def test_tope_de_costo(conn_agente, monkeypatch):
     escenarios.cargar("E3")
     llm = LLMGuion([BUSCAR, FINAL])
     llm.costo_usd = lambda tin, tout: tin / 1e6  # simula un modelo pago
-    informe = agente.investigar(1, llm, conn=conn_agente)
+    informe = agente.investigar(1, llm, conn=conn_agente, solo_residuo=False)
     assert informe.corte.startswith("límite de costo") and informe.pasos == 1
 
 
@@ -48,14 +48,14 @@ def test_si_no_entrega_ni_forzado_se_corta_sin_gastar_mas(conn_agente, monkeypat
     _config(monkeypatch, max_segundos_por_investigacion=0)
     escenarios.cargar("E3")
     llm = LLMGuion([Respuesta(texto="sigo pensando...")])
-    informe = agente.investigar(1, llm, conn=conn_agente)
+    informe = agente.investigar(1, llm, conn=conn_agente, solo_residuo=False)
     assert informe.incompleto and len(llm.llamadas_recibidas) <= 3
 
 
 def test_consulta_repetida_no_se_ejecuta(conn_agente):
     escenarios.cargar("E3")
     traza = []
-    agente.investigar(1, LLMGuion([BUSCAR, BUSCAR, FINAL]), conn=conn_agente, traza=traza)
+    agente.investigar(1, LLMGuion([BUSCAR, BUSCAR, FINAL]), conn=conn_agente, traza=traza, solo_residuo=False)
     consultas = [p for p in traza if p["tipo"] == "herramienta"]
     assert not consultas[0]["es_error"]
     assert consultas[1]["es_error"] and "Ya hiciste" in consultas[1]["resultado"]
@@ -101,5 +101,5 @@ def test_presupuesto_de_evals_corta_la_corrida(monkeypatch, tmp_path):
     monkeypatch.setattr(evals, "CONFIG", dataclasses.replace(evals.CONFIG, max_usd_evals=0.0001))
     llm = LLMGuion([BUSCAR, FINAL])
     llm.costo_usd = lambda tin, tout: 1.0
-    filas = evals.correr(("hibrido",), ["E3", "E2"], 1, llm)
-    assert [f["escenario"] for f in filas] == ["E3"]  # E2 no se corrió
+    filas = evals.correr(("hibrido",), ["E5", "E10"], 1, llm)
+    assert [f["escenario"] for f in filas] == ["E5"]  # E10 no se corrió

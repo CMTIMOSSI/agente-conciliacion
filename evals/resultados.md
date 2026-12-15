@@ -1,24 +1,24 @@
 # Resultados de evals — solo workflow
-_Generado: 2026-12-14 20:19_
+_Generado: 2026-12-15 15:12_
 
-| Esc. | Descripción | Modo | Aciertos | Falsos culpables | Pasos | Costo USD | Latencia s |
-|---|---|---|---|---|---|---|---|
-| E1 | Cambio de estado durante el cierre | workflow | 1/1 | 0 | 0.0 | 0.0000 | 0.0 |
-| E2 | Duplicado sin reversar | workflow | 1/1 | 0 | 0.0 | 0.0000 | 0.0 |
-| E3 | Operación no contabilizada | workflow | 1/1 | 0 | 0.0 | 0.0000 | 0.0 |
-| E4 | Asiento manual sin correlato | workflow | 1/1 | 0 | 0.0 | 0.0000 | 0.0 |
-| E5 | Parametría contable incorrecta | workflow | 0/1 | 0 | 0.0 | 0.0000 | 0.0 |
-| E6 | Combinada: duplicado + cambio de estado | workflow | 1/1 | 0 | 0.0 | 0.0000 | 0.0 |
-| E7 | Combinada: no contabilizada + parametría incorrecta | workflow | 0/1 | 0 | 0.0 | 0.0000 | 0.0 |
-| E8 | Duplicado legítimo (trampa) + no contabilizada | workflow | 1/1 | 0 | 0.0 | 0.0000 | 0.0 |
-| E9 | Sin diferencia | workflow | 1/1 | 0 | 0.0 | 0.0000 | 0.0 |
-| E10 | Residuo inexplicable con las herramientas | workflow | 1/1 | 0 | 0.0 | 0.0000 | 0.0 |
-| E11 | Causa no prevista: reversa contabilizada en otro período | workflow | 0/1 | 0 | 0.0 | 0.0000 | 0.0 |
+| Esc. | Descripción | Modo | Aciertos | Falsos culpables | Errores | Pasos | Costo USD | Latencia s |
+|---|---|---|---|---|---|---|---|---|
+| E1 | Cambio de estado durante el cierre | workflow | 1/1 | 0 | 0 | 0.0 | 0.0000 | 0.0 |
+| E2 | Duplicado sin reversar | workflow | 1/1 | 0 | 0 | 0.0 | 0.0000 | 0.0 |
+| E3 | Operación no contabilizada | workflow | 1/1 | 0 | 0 | 0.0 | 0.0000 | 0.0 |
+| E4 | Asiento manual sin correlato | workflow | 1/1 | 0 | 0 | 0.0 | 0.0000 | 0.0 |
+| E5 | Parametría contable incorrecta | workflow | 0/1 | 0 | 0 | 0.0 | 0.0000 | 0.0 |
+| E6 | Combinada: duplicado + cambio de estado | workflow | 1/1 | 0 | 0 | 0.0 | 0.0000 | 0.0 |
+| E7 | Combinada: no contabilizada + parametría incorrecta | workflow | 0/1 | 0 | 0 | 0.0 | 0.0000 | 0.0 |
+| E8 | Duplicado legítimo (trampa) + no contabilizada | workflow | 1/1 | 0 | 0 | 0.0 | 0.0000 | 0.0 |
+| E9 | Sin diferencia | workflow | 1/1 | 0 | 0 | 0.0 | 0.0000 | 0.0 |
+| E10 | Residuo inexplicable con las herramientas | workflow | 1/1 | 0 | 0 | 0.0 | 0.0000 | 0.0 |
+| E11 | Causa no prevista: reversa contabilizada en otro período | workflow | 1/1 | 0 | 0 | 0.0 | 0.0000 | 0.0 |
 
 ## Totales por modo
 
 | Modo | Escenarios resueltos (todas las corridas) | Costo total USD |
 |---|---|---|
-| workflow | 8/11 | 0.0000 |
+| workflow | 9/11 | 0.0000 |
 
 _Límite: 11 escenarios sirven para encontrar patrones de falla, no para afirmar un porcentaje de precisión._

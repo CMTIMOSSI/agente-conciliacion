@@ -35,9 +35,9 @@ def test_evals_sigue_si_una_corrida_falla(tmp_path, monkeypatch):
     from conciliacion import trazas
     monkeypatch.setattr(trazas, "CARPETA", tmp_path)  # no ensuciar trazas/ del repo
     guardados = []
-    filas = evals.correr(("hibrido",), ["E3", "E9"], 1, LLMQueExplota([]),
+    filas = evals.correr(("hibrido",), ["E5", "E9"], 1, LLMQueExplota([]),
                          al_terminar_escenario=lambda f: guardados.append(len(f)))
-    e3, e9 = filas
+    e3, e9 = filas  # E5: queda residuo, se llama al modelo (y explota)
     assert e3["errores"] == 1 and e3["aciertos"] == 0
     assert e9["errores"] == 0 and e9["aciertos"] == 1  # sin diferencia no llama al LLM
     assert guardados == [1, 2]  # guardó el avance después de cada escenario

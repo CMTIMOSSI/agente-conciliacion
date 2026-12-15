@@ -13,7 +13,7 @@ def test_demo_de_punta_a_punta(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(visor, "SALIDA", tmp_path / "index.html")
     assert cli.main(["demo", "E6"]) == 0
     salida = capsys.readouterr().out
-    assert "ACIERTO" in salida and "obtener_diferencias" in salida
+    assert "ACIERTO" in salida and "no se llamó al agente" in salida  # E6 lo explica SQL
     assert list(tmp_path.glob("E6_*.json")) and (tmp_path / "index.html").exists()
 
 

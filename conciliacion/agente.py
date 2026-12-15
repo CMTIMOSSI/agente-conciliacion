@@ -98,9 +98,10 @@ def _validar_entrega(argumentos: dict, cierre_id: int, difs_reales: dict[str, fl
 
 def investigar(cierre_id: int, llm: LLM, conn=None, verbose: bool = False,
                max_pasos_por_diferencia: int | None = None,
-               traza: list | None = None) -> InformeCierre:
+               traza: list | None = None, solo_residuo: bool = True) -> InformeCierre:
     """Investiga las diferencias del cierre. Si se pasa `traza` (una lista), se registra
-    cada paso: qué decidió el modelo, qué devolvió cada herramienta y cuánto tardó."""
+    cada paso: qué decidió el modelo, qué devolvió cada herramienta y cuánto tardó.
+    `solo_residuo=False` llama al modelo aunque SQL explique todo (lo usan los tests del loop)."""
     inicio = time.perf_counter()
     traza = traza if traza is not None else []
     propia = conn is None
@@ -113,6 +114,18 @@ def investigar(cierre_id: int, llm: LLM, conn=None, verbose: bool = False,
             return InformeCierre(cierre_id=cierre_id, modo="hibrido", cuentas=[],
                                  resumen="Sin diferencias: no se llamó al agente.",
                                  latencia_s=round(time.perf_counter() - inicio, 3))
+
+        # Iteración 6: si los chequeos SQL ya explican toda la diferencia, tampoco se llama al LLM.
+        # El agente solo investiga lo que SQL deja sin explicar (decisión D1). Así el híbrido nunca
+        # queda peor que el SQL solo en lo ya explicado: en la iteración 5, el modelo recibió la causa
+        # resuelta por C5 y la clasificó mal.
+        workflow = deterministico.informe_workflow(conn, cierre_id)
+        if solo_residuo and all(abs(c.residuo_no_explicado) < 0.01 for c in workflow.cuentas):
+            traza.append({"tipo": "recordatorio",
+                          "texto": "Los chequeos SQL explican toda la diferencia: no se llamó al agente."})
+            return workflow.model_copy(update={
+                "modo": "hibrido", "latencia_s": round(time.perf_counter() - inicio, 3),
+                "resumen": "Explicado por los chequeos SQL (C1-C5): no se llamó al agente."})
 
         difs_reales = {d["cuenta"]: d["diferencia"] for d in difs}
         max_pasos = (max_pasos_por_diferencia or CONFIG.max_pasos_por_diferencia) * len(difs)

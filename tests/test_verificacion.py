@@ -53,7 +53,7 @@ def test_cambio_de_estado_sin_cambio_en_la_ventana(conn_agente):
 def test_la_evidencia_de_los_chequeos_sql_pasa(esc, conn_agente):
     """Lo que encuentran C1-C5 es evidencia verdadera: el verificador no puede rechazarlo."""
     escenarios.cargar(esc)
-    informe = agente.investigar(1, LLMImitaWorkflow(), conn=conn_agente)
+    informe = agente.investigar(1, LLMImitaWorkflow(), conn=conn_agente, solo_residuo=False)
     assert not informe.incompleto
 
 
@@ -66,7 +66,7 @@ def test_el_agente_corrige_o_deja_residuo(conn_agente):
     honesto = Respuesta(llamadas=[Llamada("b", "entregar_informe", {"resumen": "x", "cuentas": [
         {"cuenta": "1311", "diferencia": -18000, "residuo_no_explicado": -18000, "causas": []}]})])
     traza = []
-    informe = agente.investigar(1, LLMGuion([falso, honesto]), conn=conn_agente, traza=traza)
+    informe = agente.investigar(1, LLMGuion([falso, honesto]), conn=conn_agente, traza=traza, solo_residuo=False)
     assert not informe.incompleto and informe.cuentas[0].residuo_no_explicado == -18000
     assert [p["es_error"] for p in traza if p["tipo"] == "entrega"] == [True, False]
 
